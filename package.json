@@ -1,0 +1,36 @@
+{
+  "name": "mcp-guard",
+  "version": "1.0.0",
+  "description": "A security guard that sits between an MCP client and an MCP server",
+  "scripts": {
+    "echo": "tsx examples/echo-server.ts",
+    "echo:raw": "tsx examples/raw-echo-server.ts",
+    "inspect": "npx @modelcontextprotocol/inspector npx tsx examples/echo-server.ts",
+    "inspect:guard": "npx @modelcontextprotocol/inspector -- npx tsx src/guard.ts --policy policy.example.yaml -- npx tsx examples/echo-server.ts",
+    "inspect:evil": "npx @modelcontextprotocol/inspector -- npx tsx src/guard.ts -- npx tsx examples/evil-server.ts",
+    "inspect:raw": "npx @modelcontextprotocol/inspector npx tsx examples/raw-echo-server.ts",
+    "attacks": "tsx attacks/run.ts",
+    "bench": "tsx bench/run.ts",
+    "bench:held-out": "tsx bench/run.ts --held-out",
+    "score": "tsx examples/score-texts.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "client": "tsx examples/my-client.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "type": "module"
+}

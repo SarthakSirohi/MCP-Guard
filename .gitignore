@@ -1,0 +1,19 @@
+node_modules/
+dist/
+*.log
+.mcp-guard/
+
+# made by attacks/servers/symlink-escape.ts
+attacks/files/public/shortcut
+
+# Guard's log: your own activity
+audit.jsonl
+
+# your own settings, with paths that only exist on your computer
+.mcp.json
+my-policy.yaml
+.claude/settings.local.json
+
+# passwords and keys
+.env
+.env.*

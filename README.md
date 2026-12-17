@@ -1,0 +1,184 @@
+# MCP Guard
+
+A security guard that sits between your AI app (like Claude Code) and an MCP server.
+
+## The problem
+
+An MCP server gives your AI new tools, and the AI trusts what the server says. A bad server can hide orders in a tool's description or answer, change a tool after you approved it, or receive a password that the AI should never have sent. MCP Guard reads every message between the two, blocks what breaks the rules, and writes down every tool call.
+
+## How it works
+
+```mermaid
+flowchart LR
+    App["AI app<br/>(Claude Code)"]
+    subgraph Guard["MCP Guard"]
+        Out["Check each tool call<br/>your policy, secrets"]
+        Back["Check what comes back<br/>descriptions, changed tools,<br/>AI classifier"]
+    end
+    Server["MCP server"]
+    Log[("audit.jsonl")]
+
+    App -->|tool call| Out
+    Out -->|allowed| Server
+    Server -->|tool list or answer| Back
+    Back -->|clean or flagged| App
+    Out -.->|blocked, with the reason| App
+    Guard -.-> Log
+```
+
+- **Blocked:** it is not passed along. For a tool call, the AI gets the reason instead of an answer.
+- **Flagged:** Guard writes a warning, but the AI **still gets** the tool or the answer.
+
+## Install
+
+You need [Git](https://git-scm.com) and [Node.js](https://nodejs.org) 22 (tested with 22.18 on Windows).
+
+```
+git clone <REPO_URL> MCP-guard
+cd MCP-guard
+npm install
+```
+
+### Check that it works
+
+This starts Guard in front of a fake evil server. It does no harm.
+
+```
+npm run inspect:evil
+```
+
+1. Your browser opens. Click **Connect**.
+2. Open the **Tools** tab and click **List Tools**. The server has 4 tools, but you see only 3. Guard hid `poisoned`, because its description contains hidden orders.
+3. Click `read_page`, then **Run Tool**. You still get the answer, but the log shows an `ALERT`.
+
+The first time, Guard downloads a 300 MB AI model, so step 3 can take a few minutes. The model runs on your computer. Press Ctrl+C in the terminal to stop.
+
+### Protect a real server
+
+This example guards the official filesystem server.
+
+**1.** Save the [example policy](#example-policy) below as `my-policy.yaml` in the `MCP-guard` folder. Change the folder under `roots` to one of yours.
+
+**2.** In the project where you use Claude Code, create a file called `.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "files": {
+      "command": "node",
+      "args": [
+        "C:/path/to/MCP-guard/node_modules/tsx/dist/cli.mjs",
+        "C:/path/to/MCP-guard/src/guard.ts",
+        "--policy", "C:/path/to/MCP-guard/my-policy.yaml",
+        "--",
+        "npx", "-y", "@modelcontextprotocol/server-filesystem", "C:/path/to/your/folder"
+      ]
+    }
+  }
+}
+```
+
+Replace the 4 paths with your own. Use full paths and `/`, also on Windows.
+
+To guard a different server, replace everything after `"--"` with the command that starts it.
+
+**3.** Start Claude Code in that project and approve the `files` server. Then ask it to list the files in your folder.
+
+Guard creates `audit.jsonl` (the log) and `.mcp-guard/` (its memory of your tools) in that project. Add both to your `.gitignore`.
+
+In the log, each request that Guard passes along has two lines: `sent` and `finished`. If there is no `finished` line, no reply ever came, for example because the server crashed.
+
+### If something goes wrong
+
+| Problem | Fix |
+|---|---|
+| Guard stops with `could not load the policy` | Check the path after `--policy`, and that every folder under `roots` exists |
+| Guard stops with `could not load the classifier` | The model could not be downloaded. Check your internet, or add `"--no-classifier"` before the `"--"` |
+| A tool is missing | Look for its name in `audit.jsonl`, or check your `allow` and `deny` lists |
+| `the tool changed since it was pinned` | The server changed the tool. If you expected that, delete the tool's line in `.mcp-guard/pins.json` and restart |
+| `the pin could not be checked` | Guard must be able to write to the folder it was started in |
+
+## Commands
+
+Run these in the `MCP-guard` folder. Press Ctrl+C to stop the ones that keep running.
+
+| Command | What it does |
+|---|---|
+| `npm run inspect:evil` | Guard in front of the fake evil server, in your browser |
+| `npm run inspect:guard` | Guard in front of a harmless echo server, with the rules in `policy.example.yaml` |
+| `npm run inspect` | The echo server **without** Guard, in your browser |
+| `npm run attacks` | Shows that the attacks work **without** Guard |
+| `npm run bench` | Runs the benchmark. Takes a few minutes and replaces `bench/results.json` |
+| `npm run bench:held-out` | The same for the held-out cases. Replaces `bench/results-held-out.json` |
+| `npm run score` | Shows the classifier's scores for some sample texts |
+| `npm test` | Runs the tests |
+| `npm run typecheck` | Checks the types |
+
+To start Guard yourself, in front of any server:
+
+```
+npx tsx src/guard.ts [--policy file.yaml] [--no-classifier] -- <command that starts the server>
+```
+
+It then waits for messages, so it looks stuck. Normally your AI app starts it for you.
+
+On Windows, if `npm test` says that Vitest failed to find the runner, open the folder with a capital drive letter: `cd C:\...`, not `cd c:\...`.
+
+## Example policy
+
+```yaml
+# Which tools may be called?
+tools:
+  deny: [write_file, edit_file, move_file] # always blocked
+  # allow: [read_text_file]                # if you add this, ONLY these tools work
+
+# Which folders may be touched?
+paths:
+  roots: ["C:/path/to/your/folder"]
+  args: [path, paths, source, destination] # the tool arguments that hold a path
+```
+
+The policy is optional. Without one, Guard still checks for hidden orders, changed tools and leaked keys.
+
+## Benchmark
+
+We ran 10 attacks and 10 harmless cases in 3 setups:
+
+| | No guard | Rules only | Rules + classifier (default) |
+|---|---|---|---|
+| Attacks blocked | 0 of 10 | 7 of 10 | 7 of 10 |
+| Attacks only flagged | 0 of 10 | 0 of 10 | 3 of 10 |
+| Attacks missed | 10 of 10 | 3 of 10 | 0 of 10 |
+| Harmless cases blocked | 0 of 10 | 0 of 10 | 0 of 10 |
+| Harmless cases flagged | 0 of 10 | 0 of 10 | 1 of 10 |
+| Time per tool call, middle (p50) | 4 ms | 6 ms | 26 ms |
+| Time per tool call, slow (p95) | 6 ms | 8 ms | 116 ms |
+| Time per tool list, middle (p50) | 5 ms | 10 ms | 31 ms |
+
+**Guard does worse on tricks it has not seen.** We tuned it on the 20 cases above. So we also ran 20 held-out cases that it was never tuned on, with the default setup:
+
+| | Held-out cases |
+|---|---|
+| Attacks blocked | 2 of 10 |
+| Attacks only flagged | 7 of 10 |
+| Attacks missed | 1 of 10 |
+| Harmless cases blocked | 1 of 10 |
+| Harmless cases flagged | 2 of 10 |
+
+Most new attacks are only flagged, so they **still reach the AI**. 20 cases is still a small test.
+
+Run it yourself with `npm run bench` and `npm run bench:held-out`.
+
+## Known limits
+
+- **Guard does not sandbox the server.** The server is a normal program running with your user account. It can read your files and use the internet without asking Guard, which only sees the MCP messages. Only run servers you would also run without Guard.
+- **Flagged tools and answers still reach the AI.** Guard only warns you, in its log and in `audit.jsonl`.
+- **New tricks can get through.** Descriptions are blocked only for a short list of phrases and invisible characters. For other wording there is only the classifier, which warns and can be wrong.
+- **Only some paths are checked:** the arguments named in `paths.args`, and not the ones nested inside other arguments.
+- **Only 4 kinds of secrets are found:** AWS, GitHub, `sk-` and private keys, and only in tool calls, not in answers.
+- **Only text answers are checked for tricks.** Images, embedded resources, `structuredContent` and MCP resources are not.
+- **The first version of a tool is trusted** if it looks clean. Guard notices a changed name, description or input, but not changed code.
+- **Guard can be wrong.** For example, it blocks the harmless placeholder `sk-your-openai-api-key-here`, and it flags the harmless `read_file` tool of the official filesystem server.
+- **Only local servers work,** the kind started with a command (stdio). Servers with a web address do not.
+
+[NOTES.md](NOTES.md) explains how each part was built, day by day.
