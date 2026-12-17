@@ -1,0 +1,28 @@
+{
+  // tsconfig.json tells TypeScript how to check our code.
+  // We run files with `tsx`, which skips type checking for speed,
+  // so use `npm run typecheck` to find type errors.
+  "compilerOptions": {
+    // Which JavaScript version to target. Node 22 supports ES2022 fully.
+    "target": "ES2022",
+
+    // "NodeNext" = use Node's real ESM rules (import/export, .js extensions).
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+
+    // Turn on all the strict safety checks. Catches many bugs early.
+    "strict": true,
+
+    // Lets us `import x from "pkg"` even for older CommonJS packages.
+    "esModuleInterop": true,
+
+    // Don't type-check the inside of node_modules (faster, fewer false alarms).
+    "skipLibCheck": true,
+
+    // Where compiled .js files would go if we ever run `tsc` to build.
+    "outDir": "dist",
+
+    "types": ["node"]
+  },
+  "include": ["src", "examples", "test", "attacks", "bench"]
+}

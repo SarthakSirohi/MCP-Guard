@@ -1,0 +1,22 @@
+{
+  "mcpServers": {
+    "echo": {
+      "command": "C:\\Program Files\\nodejs\\node.exe",
+      "args": [
+        "C:\\path\\to\\MCP-guard\\node_modules\\tsx\\dist\\cli.mjs",
+        "C:\\path\\to\\MCP-guard\\examples\\echo-server.ts"
+      ]
+    },
+    "echo-guarded": {
+      "command": "C:\\Program Files\\nodejs\\node.exe",
+      "args": [
+        "C:\\path\\to\\MCP-guard\\node_modules\\tsx\\dist\\cli.mjs",
+        "C:\\path\\to\\MCP-guard\\src\\guard.ts",
+        "--",
+        "C:\\Program Files\\nodejs\\node.exe",
+        "C:\\path\\to\\MCP-guard\\node_modules\\tsx\\dist\\cli.mjs",
+        "C:\\path\\to\\MCP-guard\\examples\\echo-server.ts"
+      ]
+    }
+  }
+}

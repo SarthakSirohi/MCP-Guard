@@ -1,0 +1,20 @@
+# =============================================================
+# MCP Guard policy: the rule list
+#
+# Use it:  mcp-guard --policy policy.example.yaml -- <command> <args...>
+# =============================================================
+
+# Which tools may be called?
+#   - A tool on the deny list is always blocked (deny wins).
+#   - If there is an allow list, any tool NOT on it is blocked too.
+tools:
+  allow: [echo, read_file, write_file, list_directory]
+  deny: [write_file] # on both lists, so it is blocked
+
+# Which folders may be touched?
+#   - roots: the allowed folders. "." is the folder Guard was started from.
+#   - args:  the names of the tool arguments that hold a path.
+#            Guard only checks arguments named here!
+paths:
+  roots: ["."]
+  args: [path, paths, source, destination]

@@ -1,0 +1,5 @@
+# The rules Guard uses in the benchmark (npm run bench).
+# The read_file tools may only open files in this one folder.
+paths:
+  roots: ["attacks/files/public"]
+  args: [path]
