@@ -34,7 +34,7 @@ flowchart LR
 You need [Git](https://git-scm.com) and [Node.js](https://nodejs.org) 22 (tested with 22.18 on Windows).
 
 ```
-git clone <REPO_URL> MCP-guard
+git clone https://github.com/SarthakSirohi/MCP-Guard.git MCP-guard
 cd MCP-guard
 npm install
 ```
