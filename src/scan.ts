@@ -27,7 +27,9 @@ import { checkDescription } from "./detectors/description.js";
 import { findSecret, redact } from "./detectors/secrets.js";
 import { inspectToolText } from "./inspect.js";
 
-const RESULTS_FILE = "scan-results.jsonl";
+// Where the report goes. The test room (Dockerfile) changes this to its
+// shared folder. On your computer it stays in this folder.
+const RESULTS_FILE = process.env.RESULTS_FILE ?? "scan-results.jsonl";
 const TIME_LIMIT = 60_000; // 60 seconds. Some servers hang forever.
 
 // One problem we found in one tool.

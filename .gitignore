@@ -17,3 +17,8 @@ my-policy.yaml
 # passwords and keys
 .env
 .env.*
+
+# scan reports: they name servers with unfixed bugs, and this repo is
+# public. Never commit them before the maintainers have fixed them.
+results/
+scan-results.jsonl
