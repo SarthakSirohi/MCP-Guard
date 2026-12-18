@@ -1,0 +1,19 @@
+# Files that must NOT go into the test room.
+# The box gets everything in this folder except what is listed here.
+
+# Docker installs its own copy (for Linux)
+node_modules/
+
+# your history, settings and keys: never inside the box
+.git/
+.env
+.env.*
+.mcp.json
+my-policy.yaml
+.claude/
+.mcp-guard/
+audit.jsonl
+
+# scan reports stay on your computer
+results/
+scan-results.jsonl
