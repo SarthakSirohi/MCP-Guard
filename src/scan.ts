@@ -30,7 +30,9 @@ import { inspectToolText } from "./inspect.js";
 // Where the report goes. The test room (Dockerfile) changes this to its
 // shared folder. On your computer it stays in this folder.
 const RESULTS_FILE = process.env.RESULTS_FILE ?? "scan-results.jsonl";
-const TIME_LIMIT = 60_000; // 60 seconds. Some servers hang forever.
+// 3 minutes. Some servers hang forever. Not less: in a fresh test room,
+// "npx" has to download the whole server first, and big ones are slow.
+const TIME_LIMIT = 180_000;
 
 // One problem we found in one tool.
 type Finding = {
@@ -72,7 +74,7 @@ function saveResult(result: object) {
 // Without this, one broken server would block the whole list.
 // -------------------------------------------------------------
 const timer = setTimeout(() => {
-  saveResult({ status: "failed", error: "no answer within 60 seconds" });
+  saveResult({ status: "failed", error: "no answer within 3 minutes" });
   process.exit(1);
 }, TIME_LIMIT);
 
@@ -86,12 +88,14 @@ const client = new Client({ name: "mcp-guard-scanner", version: "1.0.0" });
 
 let tools: any[] = [];
 try {
-  await client.connect(transport);
+  // The SDK has its OWN time limit per request (60 seconds), which would
+  // win over ours. So we give it the same limit as above.
+  await client.connect(transport, { timeout: TIME_LIMIT });
 
   // A long tool list can come in pages. nextCursor says "there is more".
   let cursor: string | undefined;
   do {
-    const page = await client.listTools(cursor ? { cursor } : undefined);
+    const page = await client.listTools(cursor ? { cursor } : undefined, { timeout: TIME_LIMIT });
     tools.push(...page.tools);
     cursor = page.nextCursor;
   } while (cursor);

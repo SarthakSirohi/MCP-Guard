@@ -1,0 +1,201 @@
+name,command,source,weekly_downloads,status,tool_count,notes
+agent-device,npx -y agent-device mcp,npm,1957241,ready,65,
+@bytebase/dbhub,npx -y @bytebase/dbhub --dsn sqlite:///tmp/scan.db,npm,851772,ready,2,
+rea-agents,npx -y rea-agents mcp,npm,289144,ready,288,
+@zereight/mcp-gitlab,npx -y -p @zereight/mcp-gitlab mcp-gitlab,npm,249915,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+yahoo-finance2,npx -y -p yahoo-finance2 yahoo-finance-mcp,npm,204919,ready,12,
+@cargo-ai/cli,npx -y @cargo-ai/cli mcp,npm,199744,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+dsh-windows-parallel-mcp,npx -y -p dsh-windows-parallel-mcp wpm-mcp,npm,186067,ready,1,
+@mcp-b/transports,,npm,177401,removed,,"a library for building servers, not a server"
+@mcp-b/webmcp-ts-sdk,,npm,171415,removed,,"a library for building servers, not a server"
+kordoc,npx -y -p kordoc kordoc-mcp,npm,104610,failed,,no answer within 3 minutes
+@claude-flow/cli,npx -y -p @claude-flow/cli claude-flow-mcp,npm,96952,failed,,no answer within 3 minutes
+@imgly/codesign-mcp,npx -y -p @imgly/codesign-mcp codesign-mcp,npm,76339,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+ruflo,npx -y ruflo mcp,npm,69970,failed,,no answer within 3 minutes
+dsh-mcp-connector,npx -y -p dsh-mcp-connector dsh-mcp-cli-bridge,npm,65331,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+comfyui-mcp,npx -y comfyui-mcp,npm,60444,failed,,no answer within 3 minutes
+@serdnaley/metabase-mcp,npx -y @serdnaley/metabase-mcp,npm,43624,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+@docmd/core,npx -y @docmd/core mcp,npm,42677,ready,6,
+@yawlabs/ctxlint,npx -y @yawlabs/ctxlint serve,npm,38990,ready,7,
+@maiaos/cli,npx -y @maiaos/cli mcp,npm,36943,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+xmcp,npx -y -p xmcp xmcp,npm,35701,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+@nestjs/mcp,,npm,34700,removed,,"a library for building servers, not a server"
+@agentmemory/agentmemory,npx -y @agentmemory/agentmemory mcp,npm,34386,failed,,no answer within 3 minutes
+@currents/mcp,npx -y -p @currents/mcp mcp,npm,34132,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+@cyanheads/mcp-ts-core,npx -y -p @cyanheads/mcp-ts-core mcp-ts-core,npm,33815,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+agnost,,npm,32108,removed,,"a library for building servers, not a server"
+@bitbonsai/mcpvault,npx -y @bitbonsai/mcpvault /tmp,npm,29537,ready,18,
+@agentmemory/mcp,npx -y @agentmemory/mcp,npm,26226,failed,,no answer within 3 minutes
+@nanonets/graft,npx -y @nanonets/graft mcp,npm,24579,no tools,,"started but has 0 tools, nothing to scan"
+@benborla29/mcp-server-mysql,npx -y @benborla29/mcp-server-mysql,npm,23613,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+fettle-mcp,npx -y fettle-mcp,npm,22150,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+@aashari/mcp-server-atlassian-jira,npx -y @aashari/mcp-server-atlassian-jira,npm,21314,ready,5,
+aiwg,npx -y aiwg mcp,npm,20328,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+dsh-skill-mcp-market,,npm,19639,removed,,"a library for building servers, not a server"
+vibes-diy,npx -y vibes-diy mcp,npm,19301,failed,,no answer within 3 minutes
+semiotic,npx -y semiotic,npm,18506,ready,26,
+@corsair-dev/mcp,npx -y -p @corsair-dev/mcp corsair-mcp,npm,15936,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+bla-agents,npx -y bla-agents mcp,npm,15631,ready,31,
+@microsoft/workiq,npx -y @microsoft/workiq mcp,npm,15560,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+@bilig/headless,npx -y -p @bilig/headless bilig-workpaper-mcp,npm,15190,ready,2,
+@ironbee-ai/devtools,npx -y -p @ironbee-ai/devtools ironbee-node-devtools-mcp,npm,14958,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+@dangahagan/weather-mcp,npx -y @dangahagan/weather-mcp,npm,14872,ready,6,
+@xenoci/box,npx -y @xenoci/box mcp,npm,14426,ready,81,
+@ironbee-ai/cli,npx -y @ironbee-ai/cli mcp,npm,14415,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+agentcat,,npm,14139,removed,,"a library for building servers, not a server"
+@pushary/agent-hooks,npx -y -p @pushary/agent-hooks pushary-mcp,npm,13551,ready,7,
+@mcp-b/react-webmcp,,npm,13512,removed,,"a library for building servers, not a server"
+ffmpeg-skill,npx -y ffmpeg-skill mcp,npm,13394,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+pushary,npx -y -p pushary pushary-mcp,npm,13061,ready,7,
+mcp-tenant-isolation,npx -y mcp-tenant-isolation mcp,npm,12977,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+@gjermundgaraba/effect-actions,,npm,12750,removed,,"a library for building servers, not a server"
+seo,npx -y seo mcp,npm,12741,ready,17,
+korean-law-mcp,npx -y -p korean-law-mcp korean-law-mcp,npm,12693,failed,,no answer within 3 minutes
+claude-flow,npx -y claude-flow mcp,npm,12661,failed,,no answer within 3 minutes
+kimoyo,npx -y kimoyo mcp,npm,12467,ready,4,
+ai-appsec,npx -y ai-appsec,npm,12287,ready,1,
+@cachly-dev/mcp-server,npx -y -p @cachly-dev/mcp-server cachly-mcp,npm,12100,ready,28,
+@trailhq/trail-code,npx -y @trailhq/trail-code mcp,npm,11379,no tools,,"started but has 0 tools, nothing to scan"
+aiterm-mcp,npx -y aiterm-mcp,npm,11058,ready,28,
+@canonry/canonry,npx -y -p @canonry/canonry canonry-mcp,npm,10947,failed,,no answer within 3 minutes
+obsidian-mcp-server,npx -y obsidian-mcp-server,npm,10680,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+@ory/claude-code,npx -y @ory/claude-code mcp,npm,10558,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+tokensafe,npx -y tokensafe mcp,npm,10282,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+@ory/mcp-server,npx -y -p @ory/mcp-server ory-mcp-server,npm,10195,ready,54,
+@aashari/mcp-server-atlassian-confluence,npx -y @aashari/mcp-server-atlassian-confluence,npm,9548,ready,5,
+@openbnb/mcp-server-airbnb,npx -y @openbnb/mcp-server-airbnb,npm,9516,ready,2,
+notion-mcp-server,npx -y notion-mcp-server,npm,9437,ready,3,
+@dallay/agentsync,npx -y @dallay/agentsync mcp,npm,9409,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+@aashari/mcp-server-atlassian-bitbucket,npx -y @aashari/mcp-server-atlassian-bitbucket,npm,9070,ready,6,
+@malloy-publisher/server,npx -y @malloy-publisher/server mcp,npm,8943,failed,,no answer within 3 minutes
+brightspace-mcp-server,npx -y -p brightspace-mcp-server brightspace-mcp-server,npm,8879,failed,,no answer within 3 minutes
+@next-ai-drawio/mcp-server,npx -y @next-ai-drawio/mcp-server,npm,8785,ready,16,
+dsh-macro-memory,npx -y dsh-macro-memory mcp,npm,8711,failed,,no answer within 3 minutes
+@planu/cli,npx -y @planu/cli,npm,8711,ready,9,
+12306-mcp,npx -y 12306-mcp,npm,8576,ready,8,
+@muggleai/works,npx -y @muggleai/works mcp,npm,8460,failed,,no answer within 3 minutes
+@frontmcp/sdk,,npm,8409,removed,,"a library for building servers, not a server"
+@cyanheads/git-mcp-server,npx -y @cyanheads/git-mcp-server,npm,8357,ready,28,
+@claude-flow/mcp,,npm,8236,removed,,"a library for building servers, not a server"
+zolid-mcp,npx -y zolid-mcp,npm,8215,ready,10,
+@oya-ai/cli,npx -y @oya-ai/cli mcp,npm,8160,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+@hypequery/mcp,npx -y -p @hypequery/mcp hypequery-mcp,npm,7698,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+@oya-ai/browser,,npm,7637,removed,,"a library for building servers, not a server"
+@talonic/mcp,npx -y @talonic/mcp,npm,7616,ready,8,
+@componlyco/cli-pro,npx -y @componlyco/cli-pro mcp,npm,7467,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+patchwork-os,npx -y patchwork-os mcp,npm,7394,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+@weppy/roblox-mcp,npx -y -p @weppy/roblox-mcp roblox-mcp,npm,7269,ready,27,
+bilibili-mcp-server,npx -y -p bilibili-mcp-server bilibili-mcp-server,npm,7197,ready,31,
+premiere-pro-mcp,npx -y -p premiere-pro-mcp premiere-pro-mcp,npm,7191,ready,451,
+react-native-ai-devtools,npx -y react-native-ai-devtools mcp,npm,7089,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+guessit-js,npx -y guessit-js --mcp,npm,7081,ready,3,
+frely-cli,npx -y frely-cli mcp,npm,6948,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+@cyanheads/pubmed-mcp-server,npx -y -p @cyanheads/pubmed-mcp-server pubmed-mcp-server,npm,6836,ready,9,
+hermoso,npx -y hermoso mcp,npm,6823,ready,232,
+thumbgate,npx -y thumbgate mcp,npm,6713,failed,,no answer within 3 minutes
+@visa/cli,npx -y @visa/cli mcp,npm,6637,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+@respira/wordpress-mcp-server,npx -y @respira/wordpress-mcp-server,npm,6510,ready,342,
+@hybridlabor-api/aos,npx -y @hybridlabor-api/aos mcp,npm,6402,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+@clipform/mcp-server,npx -y -p @clipform/mcp-server mcp-server-clipform,npm,6349,ready,35,
+opencode-subagent-mcp,npx -y opencode-subagent-mcp,npm,6279,ready,5,
+validationroom,npx -y validationroom mcp,npm,6183,ready,7,
+@00para/noid-ai-wallet-mcp,npx -y @00para/noid-ai-wallet-mcp,registry,0,ready,12,
+@agentvalet/mcp-server,npx -y @agentvalet/mcp-server,registry,928,ready,11,needs a key
+@ansvar/romanian-law-mcp,npx -y @ansvar/romanian-law-mcp,registry,60,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+@autessa/mcp-tools,npx -y @autessa/mcp-tools,registry,353,failed,,"needs a key; crashed at start (often a missing key, or a CLI that is not a server)"
+@braynexservices/nigeria-mcp-fx-rates,npx -y @braynexservices/nigeria-mcp-fx-rates,registry,155,ready,1,
+@ckalima/pipedrive-mcp-server,npx -y @ckalima/pipedrive-mcp-server,registry,327,ready,123,needs a key
+@coinversaa/mcp-server,npx -y @coinversaa/mcp-server,registry,230,failed,,"needs a key; crashed at start (often a missing key, or a CLI that is not a server)"
+@cyanheads/cpsc-recalls-mcp-server,npx -y @cyanheads/cpsc-recalls-mcp-server,registry,252,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+@debridge-finance/debridge-mcp,npx -y @debridge-finance/debridge-mcp,registry,147,ready,5,
+@dveracity/semantic-mcp,npx -y @dveracity/semantic-mcp,registry,295,failed,,"needs a key; crashed at start (often a missing key, or a CLI that is not a server)"
+@fetchmux/mcp,npx -y @fetchmux/mcp,registry,47,ready,2,needs a key
+@gera-services/mcp-gera-clone,npx -y @gera-services/mcp-gera-clone,registry,69,ready,5,
+@gumag/cli,npx -y @gumag/cli mcp,registry,156,ready,25,
+@index365/mcp,npx -y @index365/mcp,registry,393,ready,11,needs a key
+@kaditang/agent-wallet-mcp,npx -y @kaditang/agent-wallet-mcp,registry,200,ready,14,
+@likerts/mcp,npx -y @likerts/mcp,registry,40,ready,33,needs a key
+@mambalabsdev/mcp-linkedin-company-page-details,npx -y @mambalabsdev/mcp-linkedin-company-page-details,registry,448,ready,1,needs a key
+@meetdewey/mcp,npx -y @meetdewey/mcp,registry,186,failed,,"needs a key; crashed at start (often a missing key, or a CLI that is not a server)"
+@mrfentmen/3d-printer-filament-mcp,npx -y @mrfentmen/3d-printer-filament-mcp,registry,71,ready,25,
+@mrfentmen/batchfile-mcp,npx -y @mrfentmen/batchfile-mcp,registry,62,ready,20,
+@mrfentmen/carrier-hvac-guide-mcp,npx -y @mrfentmen/carrier-hvac-guide-mcp,registry,64,ready,25,
+@mrfentmen/curry-mcp,npx -y @mrfentmen/curry-mcp,registry,65,ready,20,
+@mrfentmen/escape-room-finder-mcp,npx -y @mrfentmen/escape-room-finder-mcp,registry,68,ready,25,
+@mrfentmen/gazebo-kit-guide-mcp,npx -y @mrfentmen/gazebo-kit-guide-mcp,registry,67,ready,25,
+@mrfentmen/hydrant-map-guide-audit-mcp,npx -y @mrfentmen/hydrant-map-guide-audit-mcp,registry,65,ready,25,
+@mrfentmen/land-nav-basics-compare-mcp,npx -y @mrfentmen/land-nav-basics-compare-mcp,registry,63,ready,25,
+@mrfentmen/maple-tap-guide-mcp,npx -y @mrfentmen/maple-tap-guide-mcp,registry,78,ready,25,
+@mrfentmen/navidrome-mcp,npx -y @mrfentmen/navidrome-mcp,registry,79,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+@mrfentmen/parent-comms-guide-mcp,npx -y @mrfentmen/parent-comms-guide-mcp,registry,67,ready,25,
+@mrfentmen/plumbing-diy-shutoff-valve-map-check-mcp,npx -y @mrfentmen/plumbing-diy-shutoff-valve-map-check-mcp,registry,63,ready,25,
+@mrfentmen/resumes-reference-list-ready-compare-mcp,npx -y @mrfentmen/resumes-reference-list-ready-compare-mcp,registry,66,ready,25,
+@mrfentmen/smali-mcp,npx -y @mrfentmen/smali-mcp,registry,114,ready,20,
+@mrfentmen/teachers-week-guide-mcp,npx -y @mrfentmen/teachers-week-guide-mcp,registry,68,ready,25,
+@mrfentmen/va-benefits-claim-guide-mcp,npx -y @mrfentmen/va-benefits-claim-guide-mcp,registry,66,ready,25,
+@mrfentmen/xpages-mcp,npx -y @mrfentmen/xpages-mcp,registry,68,ready,20,
+@noderail/mcp,npx -y @noderail/mcp,registry,53,failed,,"needs a key; crashed at start (often a missing key, or a CLI that is not a server)"
+@openanysi/news-source-research-mcp,npx -y @openanysi/news-source-research-mcp,registry,164,ready,5,
+@pathcourse/mcp-server,npx -y @pathcourse/mcp-server,registry,66,ready,14,
+@pipeworx/mcp-arcgis-montana,npx -y @pipeworx/mcp-arcgis-montana,registry,119,failed,,its tool list breaks the MCP format
+@pipeworx/mcp-chile-law,npx -y @pipeworx/mcp-chile-law,registry,69,ready,2,
+@pipeworx/mcp-data-wa,npx -y @pipeworx/mcp-data-wa,registry,134,failed,,its tool list breaks the MCP format
+@pipeworx/mcp-federal-civil,npx -y @pipeworx/mcp-federal-civil,registry,0,ready,2,
+@pipeworx/mcp-hunter,npx -y @pipeworx/mcp-hunter,registry,126,ready,3,
+@pipeworx/mcp-massachusetts-code,npx -y @pipeworx/mcp-massachusetts-code,registry,0,ready,2,
+@pipeworx/mcp-onedrive,npx -y @pipeworx/mcp-onedrive,registry,186,ready,6,
+@pipeworx/mcp-resident-advisor,npx -y @pipeworx/mcp-resident-advisor,registry,0,ready,5,
+@pipeworx/mcp-token-risk,npx -y @pipeworx/mcp-token-risk,registry,100,ready,2,
+@planifyapps/mcp,npx -y @planifyapps/mcp,registry,0,ready,17,needs a key
+@qr-branding/mcp-server,npx -y @qr-branding/mcp-server,registry,218,ready,11,needs a key
+@readystack/sv-rechengroessen-lint-2026,npx -y @readystack/sv-rechengroessen-lint-2026 --mcp,registry,0,ready,3,
+@reneturcios/cloudkb,npx -y @reneturcios/cloudkb mcp,registry,80,ready,10,
+@reneturcios/focusfacts,npx -y @reneturcios/focusfacts mcp,registry,0,ready,7,
+@reneturcios/memeport,npx -y @reneturcios/memeport mcp,registry,68,ready,3,
+@reneturcios/shelfscout,npx -y @reneturcios/shelfscout mcp,registry,0,ready,5,
+@renzo.johnson/google-slides-mcp,npx -y @renzo.johnson/google-slides-mcp,registry,119,ready,5,
+@saperly/mcp,npx -y @saperly/mcp,registry,0,failed,,"needs a key; crashed at start (often a missing key, or a CLI that is not a server)"
+@signatrust/mcp-server,npx -y @signatrust/mcp-server,registry,124,failed,,"needs a key; crashed at start (often a missing key, or a CLI that is not a server)"
+@stockmandigital/automessage-mcp,npx -y @stockmandigital/automessage-mcp,registry,0,failed,,"needs a key; crashed at start (often a missing key, or a CLI that is not a server)"
+@terranode-co/mcp-server,npx -y @terranode-co/mcp-server,registry,143,failed,,"needs a key; crashed at start (often a missing key, or a CLI that is not a server)"
+@toolrator/toolconnector,npx -y @toolrator/toolconnector,registry,0,ready,3,
+@uselinkpilot/mcp,npx -y @uselinkpilot/mcp,registry,302,failed,,"needs a key; crashed at start (often a missing key, or a CLI that is not a server)"
+@webuplink/mcp,npx -y --yes --package @webuplink/mcp webuplink-mcp,registry,0,failed,,"needs a key; crashed at start (often a missing key, or a CLI that is not a server)"
+@zapclaw/whatsapp-mcp,npx -y @zapclaw/whatsapp-mcp,registry,561,ready,11,needs a key
+agent-screenplay,npx -y agent-screenplay,registry,0,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+aipaygen-mcp,npx -y aipaygen-mcp,registry,196,ready,114,
+argo-mcp,npx -y argo-mcp,registry,0,failed,,"needs a key; crashed at start (often a missing key, or a CLI that is not a server)"
+bci-mcp,npx -y bci-mcp,registry,69,failed,,hung and was stopped
+bugsniffer,npx -y bugsniffer mcp,registry,0,ready,3,needs a key
+chromium-bridge,npx -y chromium-bridge,registry,100,ready,18,
+colorblind-mcp,npx -y colorblind-mcp,registry,0,ready,4,
+cuonztech-agent-harness,npx -y cuonztech-agent-harness,registry,554,ready,7,
+diff-forge-mcp,npx -y diff-forge-mcp,registry,0,ready,2,
+effect-ts-cn-mcp,npx -y effect-ts-cn-mcp,registry,53,ready,6,
+fairhaul-freight-claims,npx -y fairhaul-freight-claims mcp --root /tmp,registry,0,ready,10,needs arguments
+fmrl-mcp,npx -y fmrl-mcp,registry,408,ready,20,
+getprompts-mcp,npx -y getprompts-mcp,registry,0,ready,4,
+groundlink-mcp,npx -y groundlink-mcp,registry,59,failed,,"needs a key; crashed at start (often a missing key, or a CLI that is not a server)"
+hum-pub-mcp,npx -y hum-pub-mcp,registry,0,failed,,"needs a key; crashed at start (often a missing key, or a CLI that is not a server)"
+januscope,npx -y januscope --config postgres-crystaldba,registry,219,failed,,"needs arguments; crashed at start (often a missing key, or a CLI that is not a server)"
+kotecharts-mcp,npx -y kotecharts-mcp,registry,0,ready,4,
+local-dfw-mcp,npx -y local-dfw-mcp,registry,146,ready,14,
+mc-changelog-mcp,npx -y mc-changelog-mcp,registry,0,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+mcp-paperless-ngx,npx -y mcp-paperless-ngx,registry,111,failed,,"needs a key; crashed at start (often a missing key, or a CLI that is not a server)"
+mellos-mapping,npx -y mellos-mapping,registry,0,ready,8,
+mossgate-mcp,npx -y mossgate-mcp,registry,67,ready,4,needs a key
+nix-packages-mcp,npx -y nix-packages-mcp,registry,0,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+opencode-peer-mcp,npx -y opencode-peer-mcp,registry,212,ready,13,
+password-strength-mcp,npx -y password-strength-mcp,registry,0,failed,,"crashed at start (often a missing key, or a CLI that is not a server)"
+plumb-mcp,npx -y plumb-mcp,registry,328,ready,23,
+pullpush-mcp,npx -y pullpush-mcp,registry,0,ready,2,
+render-export,npx -y render-export mcp,registry,0,ready,4,needs a key
+sanjae-apply,npx -y sanjae-apply mcp,registry,157,ready,8,
+sessionist,npx -y sessionist,registry,198,failed,,no answer within 3 minutes
+snapex-pay-mcp,npx -y snapex-pay-mcp,registry,0,ready,32,
+stellavault,npx -y stellavault serve,registry,305,ready,16,
+tarelab,npx -y tarelab mcp,registry,0,ready,3,
+tondavo,npx -y tondavo mcp,registry,195,ready,10,
+unlimitedqrcodes-mcp,npx -y unlimitedqrcodes-mcp,registry,66,ready,2,
+voices247-mcp,npx -y voices247-mcp,registry,464,ready,9,needs a key
+workday-mcp,npx -y workday-mcp,registry,0,ready,31,needs a key
