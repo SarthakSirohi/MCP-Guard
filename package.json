@@ -14,6 +14,7 @@
     "bench:held-out": "tsx bench/run.ts --held-out",
     "scan": "tsx src/scan.ts",
     "collect": "tsx research/collect-servers.ts",
+    "scan-all": "tsx research/scan-all.ts",
     "score": "tsx examples/score-texts.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",

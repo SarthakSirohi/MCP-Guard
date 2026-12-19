@@ -144,6 +144,16 @@ for (const tool of tools) {
 // Step 5: Save the report and hang up (this also stops the server).
 // Remember: a finding is a CLUE, not proof. You check each one by hand.
 // -------------------------------------------------------------
-saveResult({ status: "ok", toolCount: tools.length, findings });
+// serverInfo: the name and version the server says it has. When you
+// report a bug, the maintainer needs to know which version you tested.
+// tools: the full text of every tool, so you can check findings by hand
+// later without scanning again.
+saveResult({
+  status: "ok",
+  serverInfo: client.getServerVersion(),
+  toolCount: tools.length,
+  findings,
+  tools,
+});
 await client.close();
 process.exit(0);
