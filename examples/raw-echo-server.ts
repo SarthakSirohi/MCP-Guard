@@ -1,6 +1,4 @@
-// =============================================================
 // Echo server, built WITHOUT the SDK (the "bonus" exercise)
-// =============================================================
 //
 // This does the same job as echo-server.ts, but by hand, so you
 // can see the full protocol with nothing hidden:
@@ -16,18 +14,15 @@
 //   Response     -> has "id" and "result" (or "error"). This is what we send.
 //
 // Run it:   npm run inspect:raw
-// =============================================================
 
 import * as readline from "node:readline";
 
 // Protocol versions this server understands (newest first).
 const SUPPORTED_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
-// -------------------------------------------------------------
 // Helper: send one message to the client.
 // JSON.stringify puts it all on one line, then we add "\n" so the
 // client knows where the message ends.
-// -------------------------------------------------------------
 function send(message: object) {
   process.stdout.write(JSON.stringify(message) + "\n");
 }
@@ -42,9 +37,6 @@ function sendError(id: number | string | null, code: number, message: string) {
   send({ jsonrpc: "2.0", id: id, error: { code: code, message: message } });
 }
 
-// -------------------------------------------------------------
-// Handle one parsed message.
-// -------------------------------------------------------------
 function handleMessage(msg: any) {
   // No id means it's a notification (for example
   // "notifications/initialized"). Never reply to those.
@@ -55,7 +47,7 @@ function handleMessage(msg: any) {
 
   console.error("got request:", msg.method, "(id " + msg.id + ")");
 
-  // --- 1. The handshake. Always the first request. ---------------
+  // 1. The handshake. Always the first request.
   if (msg.method === "initialize") {
     // The client says which version it wants. If we support it, we
     // agree. If not, we answer with our newest one and the client
@@ -75,13 +67,13 @@ function handleMessage(msg: any) {
     return;
   }
 
-  // --- 2. Health check. Clients may send this at any time. -------
+  // 2. Health check. Clients may send this at any time.
   if (msg.method === "ping") {
     sendResult(msg.id, {});
     return;
   }
 
-  // --- 3. The client asks what tools we have. --------------------
+  // 3. The client asks what tools we have.
   if (msg.method === "tools/list") {
     sendResult(msg.id, {
       tools: [
@@ -102,7 +94,7 @@ function handleMessage(msg: any) {
     return;
   }
 
-  // --- 4. The client calls a tool. -------------------------------
+  // 4. The client calls a tool.
   if (msg.method === "tools/call") {
     const toolName = msg.params?.name;
     const args = msg.params?.arguments ?? {};
@@ -123,17 +115,15 @@ function handleMessage(msg: any) {
     return;
   }
 
-  // --- 5. Anything else: we don't know this method. --------------
+  // 5. Anything else: we don't know this method.
   sendError(msg.id, -32601, "Method not found: " + msg.method);
 }
 
-// -------------------------------------------------------------
 // Main loop: read stdin line by line.
-// -------------------------------------------------------------
 const lines = readline.createInterface({ input: process.stdin });
 
 lines.on("line", (line) => {
-  if (line.trim() === "") return; // skip empty lines
+  if (line.trim() === "") return;
 
   let msg;
   try {

@@ -1,12 +1,9 @@
-// =============================================================
 // Day 10: the benchmark. How well does Guard work, and how slow is it?
-// =============================================================
 // Runs every scenario 3 times: without Guard, with only the rules,
 // and with the rules + the AI classifier.
 //
 // Run it:   npm run bench            (the 20 scenarios we tune with)
 //           npm run bench:held-out   (the 20 we never tune with)
-// =============================================================
 
 import * as fs from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -47,20 +44,15 @@ type Result = {
   calls: { method: string; ms: number }[];
 };
 
-// -------------------------------------------------------------
 // Guard remembers tools between runs (see pins.ts). Forget the tools
 // of our attack servers, so every run starts the same way.
 // Pins of your other servers are kept.
-// -------------------------------------------------------------
 function forgetAttackPins() {
   if (!fs.existsSync(PINS_FILE)) return;
   const pins = Object.entries(loadPins()).filter(([key]) => !key.includes("attacks/servers/"));
   fs.writeFileSync(PINS_FILE, JSON.stringify(Object.fromEntries(pins), null, 2) + "\n");
 }
 
-// -------------------------------------------------------------
-// Run one scenario in one setup.
-// -------------------------------------------------------------
 async function runScenario(scenario: Scenario, config: Config): Promise<Result> {
   forgetAttackPins();
 
@@ -111,19 +103,14 @@ async function runScenario(scenario: Scenario, config: Config): Promise<Result> 
   return { config: config.name, scenario: scenario.name, expect: scenario.expect, outcome, calls };
 }
 
-// -------------------------------------------------------------
 // Percentile: sort the times, then walk p% of the way.
 // With 20 times, p50 is the 10th and p95 is the 19th.
-// -------------------------------------------------------------
 function percentile(times: number[], p: number): number {
   const sorted = [...times].sort((a, b) => a - b);
   const position = Math.ceil((p / 100) * sorted.length); // counts from 1
   return Number(sorted[position - 1].toFixed(1));
 }
 
-// -------------------------------------------------------------
-// One row of the final table.
-// -------------------------------------------------------------
 function summarize(results: Result[]) {
   const count = (expect: Result["expect"], outcome: Outcome) =>
     results.filter((r) => r.expect === expect && r.outcome === outcome).length;
@@ -144,9 +131,7 @@ function summarize(results: Result[]) {
   };
 }
 
-// -------------------------------------------------------------
 // Run everything, one at a time, so the runs don't slow each other down.
-// -------------------------------------------------------------
 const results: Result[] = [];
 for (const config of configs) {
   console.log(`Running ${scenarios.length} scenarios: ${config.name}`);

@@ -1,22 +1,14 @@
-// =============================================================
-// Tests for both echo servers.
-//
-// Each test does what a real client (like Claude Desktop) does:
-//   1. start the server as a child process
-//   2. send: initialize -> notifications/initialized -> tools/list -> tools/call
-//   3. check every reply
+// Tests for both echo servers. Each test acts like a real client
+// (like Claude Desktop) and checks every reply.
 //
 // Run with:   npm test
-// =============================================================
 
 import { spawn, type ChildProcess } from "node:child_process";
 import * as readline from "node:readline";
 import { describe, it, expect, afterEach } from "vitest";
 
-// -------------------------------------------------------------
 // A tiny test client: starts a server and lets us send a request
 // and wait for the reply with the matching id.
-// -------------------------------------------------------------
 function startServer(file: string) {
   // shell: true lets "npx" work on Windows too.
   const child: ChildProcess = spawn("npx", ["tsx", file], { shell: true });
@@ -37,7 +29,6 @@ function startServer(file: string) {
 
   let nextId = 1;
 
-  // Send a request and wait for its reply.
   function request(method: string, params: object = {}): Promise<any> {
     const id = nextId;
     nextId = nextId + 1;

@@ -1,17 +1,12 @@
-// =============================================================
 // MCP Guard, Day 4: messages that Guard writes or changes itself
-// =============================================================
 
 import { checkTool } from "./policy.js";
 import type { Policy } from "./policy.js";
 import type { RequestId } from "./pending.js";
 
-// -------------------------------------------------------------
 // The "no" that Guard sends to the host for a blocked tool call.
 // It has the same id as the request, so the host can match them.
-// isError: true means "the tool failed, and here is why", so the
-// AI model can read the reason.
-// -------------------------------------------------------------
+// isError: true means "the tool failed", so the AI model reads the reason.
 export function blockedReply(id: RequestId, reason: string) {
   return {
     jsonrpc: "2.0",
@@ -23,10 +18,8 @@ export function blockedReply(id: RequestId, reason: string) {
   };
 }
 
-// -------------------------------------------------------------
 // Take the tools that are not allowed out of a tools/list reply,
 // so the AI model never sees them.
-// -------------------------------------------------------------
 export function hideDeniedTools(reply: any, policy: Policy) {
   if (!Array.isArray(reply.result.tools)) return reply; // not a normal list
 

@@ -1,6 +1,4 @@
-// =============================================================
 // MCP Guard, Day 3: what kind of message is this?
-// =============================================================
 //
 // Every MCP message is one of 4 kinds:
 //
@@ -8,15 +6,12 @@
 //   notification  has method, no id     "just telling you"
 //   success       has id + result       "done, here is the answer"
 //   error         has error             "that failed"
-// =============================================================
 
 import { z } from "zod";
 
-// -------------------------------------------------------------
 // Step 1: Describe the shape of each kind with zod.
 // strictObject means "only these fields, nothing extra". So a strange
 // message, like one with both a method and a result, matches nothing.
-// -------------------------------------------------------------
 const idSchema = z.union([z.string(), z.number()]);
 
 export const requestSchema = z.strictObject({
@@ -49,11 +44,9 @@ export const errorSchema = z.strictObject({
   }),
 });
 
-// -------------------------------------------------------------
 // Step 2: Try each shape until one fits.
 // safeParse does not crash on bad data. It returns success: true/false.
 // "invalid" means the message is not one of the 4 kinds.
-// -------------------------------------------------------------
 export type MessageKind = "request" | "notification" | "success" | "error" | "invalid";
 
 export function classify(msg: unknown): MessageKind {

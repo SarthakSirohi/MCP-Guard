@@ -1,6 +1,4 @@
-# =============================================================
 # The test room: a throwaway box for scanning strangers' servers
-# =============================================================
 #
 # Scanning RUNS the server's code. A bad server could read your files
 # or steal your keys. Inside this box there is nothing of yours:
@@ -22,9 +20,7 @@
 #
 # The internet is ON, because "npx -y" has to download the server.
 # That's OK: there is nothing in the box worth stealing.
-# =============================================================
 
-# Linux with Node 22 already installed
 FROM node:22-slim
 
 WORKDIR /app
@@ -46,8 +42,8 @@ RUN mkdir -p results
 RUN node_modules/.bin/tsx src/scan.ts -- node_modules/.bin/tsx examples/evil-server.ts \
  && rm results/scan-results.jsonl
 
-# Don't run as the admin (root). "node" is a normal user that the
-# Node image already has. The servers we scan run as this user too.
+# Don't run as the admin (root). The servers we scan run as the
+# normal user "node" too.
 RUN chown -R node:node /app/results
 USER node
 

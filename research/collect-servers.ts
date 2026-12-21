@@ -1,14 +1,8 @@
-// =============================================================
 // Step 3: make the list of servers to scan
-// =============================================================
-//
-// Two places list MCP servers, and both answer with data (JSON):
-//   1. the official MCP registry  (registry.modelcontextprotocol.io)
-//   2. npm, the store for Node packages  (registry.npmjs.org)
 //
 // We pick about 200 servers:
 //   - 100 POPULAR ones: the most weekly downloads on npm
-//   - 100 from the REGISTRY: an even spread, big and small
+//   - 100 from the official MCP REGISTRY: an even spread, big and small
 // and write them to research/servers.csv.
 //
 // We keep ONLY npm packages: code we download and run in our own test
@@ -16,7 +10,6 @@
 // test those.
 //
 // Run it:   npm run collect
-// =============================================================
 
 import { writeFileSync } from "node:fs";
 
@@ -33,18 +26,15 @@ type Server = {
   notes: string; // things to check by hand, like "needs a key"
 };
 
-// Helper: get a web address and read the answer as JSON.
 async function getJson(url: string): Promise<any> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${url} answered ${response.status}`);
   return response.json();
 }
 
-// -------------------------------------------------------------
 // Part 1: the official registry.
 // It gives 100 servers per page. "nextCursor" says where the next
 // page starts. No nextCursor = that was the last page.
-// -------------------------------------------------------------
 async function getRegistryServers(): Promise<Server[]> {
   const found = new Map<string, Server>(); // name -> server (no doubles)
   let cursor: string | undefined;
@@ -86,11 +76,9 @@ async function getRegistryServers(): Promise<Server[]> {
   return [...found.values()];
 }
 
-// -------------------------------------------------------------
 // Part 2: npm search. Packages tagged "mcp-server".
 // npm gives at most 250 per page; we read 4 pages (1000 packages),
 // then keep the ones with the most weekly downloads.
-// -------------------------------------------------------------
 async function getPopularNpmServers(): Promise<Server[]> {
   const found = new Map<string, Server>();
 
@@ -109,16 +97,13 @@ async function getPopularNpmServers(): Promise<Server[]> {
     if (data.objects.length < 250) break; // last page
   }
 
-  // Most downloads first, then keep the top ones
   const sorted = [...found.values()].sort((a, b) => b.weeklyDownloads - a.weeklyDownloads);
   return sorted.slice(0, POPULAR_COUNT);
 }
 
-// -------------------------------------------------------------
 // Part 3: pick an EVEN SPREAD from the registry.
 // Sort by name, then take every Nth one. Same input = same list,
 // so anyone can repeat your choice (important for research!).
-// -------------------------------------------------------------
 function pickEvenly(servers: Server[], count: number): Server[] {
   const sorted = [...servers].sort((a, b) => a.name.localeCompare(b.name));
   if (sorted.length <= count) return sorted;
@@ -131,7 +116,6 @@ function pickEvenly(servers: Server[], count: number): Server[] {
   return picked;
 }
 
-// Weekly downloads of one package, from npm's download counter.
 async function getWeeklyDownloads(name: string): Promise<number> {
   try {
     const data = await getJson(`https://api.npmjs.org/downloads/point/last-week/${name}`);
@@ -147,9 +131,7 @@ function csvCell(value: string | number): string {
   return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
-// -------------------------------------------------------------
 // Part 4: put it all together and write the file.
-// -------------------------------------------------------------
 const popular = await getPopularNpmServers();
 const registry = await getRegistryServers();
 

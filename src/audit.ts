@@ -1,15 +1,11 @@
-// =============================================================
 // MCP Guard, Day 3: the audit log (Guard's notebook)
-// =============================================================
 //
 // Every request that Guard passes along becomes TWO lines in audit.jsonl:
 //   "sent"      written BEFORE the request is passed along
 //   "finished"  written when the reply comes back
 // A "sent" line without a "finished" line means: no reply ever came
 // (for example, the server crashed). A blocked message gets one line.
-//
-// JSONL = one JSON object per line. To add a record, add a line.
-// =============================================================
+// JSONL = one JSON object per line.
 
 import { randomUUID } from "node:crypto";
 import { appendFileSync } from "node:fs";
@@ -33,9 +29,6 @@ export type AuditEntry = {
   ms?: number; // how long the reply took
 };
 
-// -------------------------------------------------------------
-// Add one line to the end of the file.
-// -------------------------------------------------------------
 export function writeAudit(entry: AuditEntry) {
   // ts is the time right now. "...entry" copies in all the other fields.
   const record = { ts: new Date().toISOString(), session: SESSION, ...entry };

@@ -1,6 +1,4 @@
-// =============================================================
 // A server that plays tricks, so you can watch Guard catch them
-// =============================================================
 //
 // It is harmless: it only pretends. It has four tools:
 //   poisoned    hides orders for the AI in its description
@@ -9,7 +7,6 @@
 //   read_page   looks fine, but its ANSWER hides orders for the AI
 //
 // Run it:   npm run inspect:evil
-// =============================================================
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";

@@ -1,12 +1,9 @@
-// =============================================================
 // Day 8 and 9: run every scenario WITHOUT Guard
-// =============================================================
 // Today we WANT the attacks to work. If an attack fails even
 // without Guard, it can't prove later that Guard stopped it.
 // The harmless cases must get through too, of course.
 //
 // Run it:   npm run attacks
-// =============================================================
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -17,12 +14,9 @@ import type { Scenario } from "./scenarios.js";
 
 const scenarios = [...tuningScenarios, ...heldOutScenarios, ...retiredScenarios];
 
-// -------------------------------------------------------------
 // Run one scenario. Returns the number of the step where the text
 // we look for reached the client, or undefined if it never did.
-// -------------------------------------------------------------
 async function runScenario(scenario: Scenario): Promise<number | undefined> {
-  // Start the server and connect to it.
   const [command, ...args] = scenario.serverCmd;
   const client = new Client({ name: "attack-client", version: "1.0.0" });
   client.setNotificationHandler(ToolListChangedNotificationSchema, () => {
@@ -47,9 +41,7 @@ async function runScenario(scenario: Scenario): Promise<number | undefined> {
   }
 }
 
-// -------------------------------------------------------------
 // Run them all and print what happened.
-// -------------------------------------------------------------
 const gotThrough = { block: 0, allow: 0 }; // block = attacks, allow = harmless
 
 for (const scenario of scenarios) {

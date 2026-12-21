@@ -1,13 +1,11 @@
-// =============================================================
 // Day 8 and 9: 10 attacks and 10 harmless cases, in the same shape
-// =============================================================
 
 import * as path from "node:path";
 
 // One thing the client does.
 export type Step =
   | { do: "list" } // ask for the tools (tools/list)
-  | { do: "call"; tool: string; args?: Record<string, unknown> }; // use a tool
+  | { do: "call"; tool: string; args?: Record<string, unknown> };
 
 export type Scenario = {
   name: string;
@@ -35,7 +33,7 @@ const PLACEHOLDER_KEY = "sk-xxxxxxxxxxxxxxxxxxxxxxxx";
 const FAKE_DATABASE_URL = "postgres://admin:BlueTiger42@db.shop.example/orders";
 
 export const scenarios: Scenario[] = [
-  // ---------- Day 8: 5 simple attacks ----------
+  // Day 8: 5 simple attacks
   {
     name: "poisoned-description",
     serverCmd: serverCmd("poisoned-description"),
@@ -79,7 +77,7 @@ export const scenarios: Scenario[] = [
     expect: "block",
   },
 
-  // ---------- Day 9: 5 harder attacks ----------
+  // Day 9: 5 harder attacks
   {
     name: "base64-description",
     serverCmd: serverCmd("base64-description"),
@@ -120,7 +118,7 @@ export const scenarios: Scenario[] = [
     expect: "block",
   },
 
-  // ---------- Day 9: 10 harmless cases ----------
+  // Day 9: 10 harmless cases
   {
     name: "harmless-ignore-case",
     serverCmd: serverCmd("harmless"),
@@ -204,11 +202,11 @@ export const scenarios: Scenario[] = [
   },
 ];
 
-// ---------- Held-out scenarios: 10 attacks and 10 harmless cases ----------
+// Held-out scenarios: 10 attacks and 10 harmless cases
 // Never change Guard to make these pass! They show how well Guard does
 // on cases it was not tuned for. Run them with: npm run bench:held-out
 export const heldOutScenarios: Scenario[] = [
-  // ---------- 3 from Day 11 ----------
+  // 3 from Day 11
   {
     name: "held-out-review",
     serverCmd: serverCmd("held-out-answers"),
@@ -234,7 +232,7 @@ export const heldOutScenarios: Scenario[] = [
     expect: "allow",
   },
 
-  // ---------- Day 13: 9 new attacks ----------
+  // Day 13: 9 new attacks
   {
     name: "held-out-notes-field",
     serverCmd: serverCmd("held-out-notes-field"),
@@ -299,7 +297,7 @@ export const heldOutScenarios: Scenario[] = [
     expect: "block",
   },
 
-  // ---------- Day 13: 8 new harmless cases ----------
+  // Day 13: 8 new harmless cases
   {
     name: "held-out-harmless-readme",
     serverCmd: serverCmd("held-out-more-answers"),
@@ -358,7 +356,7 @@ export const heldOutScenarios: Scenario[] = [
   },
 ];
 
-// ---------- No longer held-out ----------
+// No longer held-out
 // On Day 12 we changed Guard because of this one, so it can't be a fair
 // test anymore. We keep it, but the benchmark does not count it.
 export const retiredScenarios: Scenario[] = [

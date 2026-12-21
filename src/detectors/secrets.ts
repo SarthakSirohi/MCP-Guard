@@ -1,18 +1,13 @@
-// =============================================================
 // MCP Guard, Day 5: is a password or key leaking out?
-// =============================================================
 //
 //   findSecret  is there a secret anywhere in these arguments?
 //   redact      replace secrets in a text, so the log is safe
-// =============================================================
 
 import { collectStrings } from "./strings.js";
 
-// -------------------------------------------------------------
 // What well-known keys look like.
 // (?<![A-Za-z0-9]) = not in the middle of a longer word.
 // g = find all of them, not only the first one (redact needs this).
-// -------------------------------------------------------------
 const SECRETS = [
   { name: "AWS key", pattern: /(?<![A-Za-z0-9])(AKIA|ASIA)[A-Z0-9]{16}/gu },
   { name: "GitHub token", pattern: /(?<![A-Za-z0-9])(gh[pousr]_[A-Za-z0-9]{36,}|github_pat_\w{22,})/gu },

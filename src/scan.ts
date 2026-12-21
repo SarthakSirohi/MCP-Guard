@@ -1,15 +1,8 @@
-// =============================================================
 // MCP Guard scanner: check someone else's server, once
-// =============================================================
 //
 // guard.ts is a MIDDLEMAN: it stays between the host and a server.
 // This file is a VISITOR: it starts a server, asks for its tools,
 // checks each tool with our detectors, writes a report, and quits.
-//
-//   1. start the server
-//   2. ask for its tools (tools/list)
-//   3. check each tool with the detectors
-//   4. add one line to scan-results.jsonl
 //
 // How to start it:
 //   npm run scan -- [--no-classifier] -- <command> <args...>
@@ -18,7 +11,6 @@
 //
 // WARNING: this RUNS the server's code. Only scan strangers' servers
 // in a throwaway computer (Codespaces or Docker), never on your laptop.
-// =============================================================
 
 import { appendFileSync } from "node:fs";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -41,10 +33,8 @@ type Finding = {
   reason: string;
 };
 
-// -------------------------------------------------------------
 // Step 1: Read the command line. Same idea as guard.ts:
 // before "--" is for the scanner, after "--" is how to start the server.
-// -------------------------------------------------------------
 const allArgs = process.argv.slice(2);
 const dashIndex = allArgs.indexOf("--");
 
@@ -69,20 +59,16 @@ function saveResult(result: object) {
   console.log(JSON.stringify(line, null, 2));
 }
 
-// -------------------------------------------------------------
 // Step 2: A time limit. If the server hangs, write "failed" and stop.
 // Without this, one broken server would block the whole list.
-// -------------------------------------------------------------
 const timer = setTimeout(() => {
   saveResult({ status: "failed", error: "no answer within 3 minutes" });
   process.exit(1);
 }, TIME_LIMIT);
 
-// -------------------------------------------------------------
 // Step 3: Start the server and ask for its tools.
 // The SDK passes only a few safe environment variables to the server
 // (like PATH), so your own keys in your environment stay hidden.
-// -------------------------------------------------------------
 const transport = new StdioClientTransport({ command, args: commandArgs });
 const client = new Client({ name: "mcp-guard-scanner", version: "1.0.0" });
 
@@ -109,11 +95,8 @@ try {
   process.exit(1);
 }
 
-// -------------------------------------------------------------
-// Step 4: Check each tool with the detectors you already built.
-// We collect ALL findings here, not only the first one: for research,
-// we want to see everything.
-// -------------------------------------------------------------
+// Step 4: Check each tool with the detectors. Collect ALL findings,
+// not only the first one: for research, we want to see everything.
 const findings: Finding[] = [];
 
 for (const tool of tools) {
@@ -140,14 +123,10 @@ for (const tool of tools) {
   }
 }
 
-// -------------------------------------------------------------
 // Step 5: Save the report and hang up (this also stops the server).
-// Remember: a finding is a CLUE, not proof. You check each one by hand.
-// -------------------------------------------------------------
-// serverInfo: the name and version the server says it has. When you
-// report a bug, the maintainer needs to know which version you tested.
-// tools: the full text of every tool, so you can check findings by hand
-// later without scanning again.
+// A finding is a CLUE, not proof: you check each one by hand.
+// serverInfo: which version you tested, for the bug report.
+// tools: the full text of every tool, to check findings without scanning again.
 saveResult({
   status: "ok",
   serverInfo: client.getServerVersion(),

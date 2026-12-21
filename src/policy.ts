@@ -1,6 +1,4 @@
-// =============================================================
 // MCP Guard, Day 4: the policy engine (the bouncer's rule list)
-// =============================================================
 //
 //   loadPolicy  reads the YAML file and checks it
 //   checkTool   may this tool be used?
@@ -9,18 +7,15 @@
 //
 // The check functions return the reason for blocking,
 // or undefined if everything is fine.
-// =============================================================
 
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { parse } from "yaml";
 import { z } from "zod";
 
-// -------------------------------------------------------------
 // Step 1: Describe the shape of the policy file.
 // strictObject rejects unknown names, so a typo like "alow:" gives
 // an error instead of a rule that silently does nothing.
-// -------------------------------------------------------------
 export const policySchema = z.strictObject({
   tools: z
     .strictObject({
@@ -38,10 +33,8 @@ export const policySchema = z.strictObject({
 
 export type Policy = z.infer<typeof policySchema>;
 
-// -------------------------------------------------------------
 // Step 2: Read the file. This throws an error if the file is
 // missing or wrong, or if an allowed folder does not exist.
-// -------------------------------------------------------------
 export function loadPolicy(file: string): Policy {
   const policy = policySchema.parse(parse(fs.readFileSync(file, "utf8")));
 
@@ -52,9 +45,7 @@ export function loadPolicy(file: string): Policy {
   return policy;
 }
 
-// -------------------------------------------------------------
 // Step 3: Tool rules. Deny is checked first, so deny wins.
-// -------------------------------------------------------------
 export function checkTool(tool: string, policy: Policy): string | undefined {
   if (policy.tools?.deny?.includes(tool)) {
     return `tool "${tool}" is on the deny list`;
@@ -65,11 +56,8 @@ export function checkTool(tool: string, policy: Policy): string | undefined {
   return undefined;
 }
 
-// -------------------------------------------------------------
-// Helper: find the real location of a path, following symlinks.
-// A new file does not exist yet, so realpath fails on it. Then we
-// find the real location of its folder and add the file name back.
-// -------------------------------------------------------------
+// Find the real location of a path, following symlinks. A new file does
+// not exist yet, so realpath fails: use its folder, then add the name back.
 function realLocation(fullPath: string): string {
   // lstat looks at the path itself and does not follow a symlink.
   const exists = fs.lstatSync(fullPath, { throwIfNoEntry: false });
@@ -81,9 +69,7 @@ function realLocation(fullPath: string): string {
   return path.join(realLocation(parent), path.basename(fullPath));
 }
 
-// -------------------------------------------------------------
 // Step 4: Path rules. resolve -> realpath -> relative
-// -------------------------------------------------------------
 export function checkPath(input: string, roots: string[]): string | undefined {
   // Some servers turn "~" into the home folder. Node does not, so we
   // would check the wrong place. Block it to be safe.
@@ -105,16 +91,14 @@ export function checkPath(input: string, roots: string[]): string | undefined {
     //   "D:\\secret"    is absolute: another drive on Windows
     const walk = path.relative(root, realPath);
     if (!walk.startsWith("..") && !path.isAbsolute(walk)) {
-      return undefined; // inside this root, so it is fine
+      return undefined;
     }
   }
   return `path "${input}" is outside the allowed folders`;
 }
 
-// -------------------------------------------------------------
 // Step 5: Check one whole tool call: first the tool, then its paths.
 // "params" looks like { name: "read_file", arguments: { path: "a.txt" } }
-// -------------------------------------------------------------
 const callSchema = z.object({
   name: z.string(),
   arguments: z.record(z.string(), z.unknown()).optional(),
@@ -132,11 +116,11 @@ export function checkCall(params: unknown, policy: Policy): string | undefined {
   const toolProblem = checkTool(call.data.name, policy);
   if (toolProblem) return toolProblem;
 
-  if (!policy.paths) return undefined; // no path rules
+  if (!policy.paths) return undefined;
 
   for (const argName of policy.paths.args) {
     const value = call.data.arguments?.[argName];
-    if (value === undefined) continue; // this tool does not use it
+    if (value === undefined) continue;
 
     const parsed = pathValueSchema.safeParse(value);
     if (!parsed.success) {

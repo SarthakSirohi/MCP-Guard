@@ -1,8 +1,6 @@
-// =============================================================
 // Tests for the policy engine: does Guard block the right things?
 //
 // Run with:   npm test
-// =============================================================
 
 import { spawn, type ChildProcess } from "node:child_process";
 import * as fs from "node:fs";
@@ -107,10 +105,8 @@ it("blocks messages it does not understand", () => {
   expect(inspectToServer(strange, { tools: { deny: ["b"] } }).action).toBe("block");
 });
 
-// -------------------------------------------------------------
 // The Day 4 target, using the real Guard and the real echo server.
 // Guard runs inside the temporary folder, so its audit.jsonl goes there.
-// -------------------------------------------------------------
 describe("the whole Guard", () => {
   let child: ChildProcess | undefined;
 

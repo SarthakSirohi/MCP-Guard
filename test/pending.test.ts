@@ -1,14 +1,11 @@
-// =============================================================
 // Tests for pending.ts: is each reply matched to the right request?
 //
 // Run with:   npm test
-// =============================================================
 
 import { describe, it, expect, beforeEach } from "vitest";
 import { addRequest, hostRequests, serverRequests, takeRequest } from "../src/pending.js";
 
 describe("pending requests", () => {
-  // Start every test with empty maps.
   beforeEach(() => {
     hostRequests.clear();
     serverRequests.clear();

@@ -1,13 +1,10 @@
-// =============================================================
 // MCP Guard, Day 6: the checkpoints
-// =============================================================
 //
 //   inspectToServer  every message from the host to the server
 //   inspectToHost    every message from the server to the host
 //   inspectTool      every tool in a tools/list reply (the rules)
 //   inspectToolText  the text of every tool the rules let through (the AI model)
 //   inspectAnswer    the text in every tools/call reply
-// =============================================================
 
 import { scoreText, THRESHOLD } from "./detectors/classifier.js";
 import { checkDescription } from "./detectors/description.js";
@@ -27,8 +24,7 @@ export type InspectResult = {
 // restarts. Hiding a tool is not enough: the host may still remember it.
 const blockedTools = new Map<string, string>();
 
-// If we can't understand a message, we can't check it. Don't let it
-// through, or a strange message could sneak past the checks.
+// A message we can't understand can't be checked, so don't let it through.
 const NOT_VALID: InspectResult = { action: "block", reason: "not a valid MCP message" };
 
 // Host -> server (for example: "call this tool")
@@ -86,7 +82,7 @@ export function inspectTool(tool: any, server: string): string | undefined {
   return reason;
 }
 
-// The result of a tools/call. Its content is a list of texts, images, ...
+// The result of a tools/call: a list of texts, images, ...
 // Returns the reason for flagging, or undefined if it is fine.
 export async function inspectAnswer(result: any): Promise<string | undefined> {
   if (!Array.isArray(result.content)) return undefined;
@@ -99,14 +95,13 @@ export async function inspectAnswer(result: any): Promise<string | undefined> {
 
 // One tool from a tools/list reply, read by the AI model. The phrase list
 // in description.ts only knows exact words. The model can catch new ones.
-// Returns the reason for flagging, or undefined if it is fine.
 export async function inspectToolText(tool: unknown): Promise<string | undefined> {
   // Only texts with a space in them. One word, like "type", is not an order.
   // Each text gets its own score: in one long text, a trick is easier to miss.
   return checkWithClassifier(collectStrings(tool).filter((text) => /\s/.test(text)));
 }
 
-// Helper: give each text to the AI model, and stop at the first bad one.
+// Give each text to the AI model, and stop at the first bad one.
 async function checkWithClassifier(texts: string[]): Promise<string | undefined> {
   try {
     for (const text of texts) {

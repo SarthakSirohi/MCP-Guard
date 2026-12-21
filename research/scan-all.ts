@@ -1,6 +1,4 @@
-// =============================================================
 // Step 4: scan every ready server, one after another
-// =============================================================
 //
 // For each row in research/servers.csv with status "ready":
 //   1. start a fresh test room (Docker) for it
@@ -14,7 +12,6 @@
 //   docker build -t mcp-guard-sandbox .
 //
 // Run it:   npm run scan-all
-// =============================================================
 
 import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
@@ -28,11 +25,9 @@ const ROOM_TIME_LIMIT = 20 * 60_000; // 20 minutes per server, then stop it
 
 type Row = Record<string, string>;
 
-// -------------------------------------------------------------
 // Part 1: read the CSV file into rows.
 // A cell can be in "quotes" when it has a comma in it, and "" inside
 // quotes means one " character. So we read it letter by letter.
-// -------------------------------------------------------------
 function readCsv(file: string): Row[] {
   const lines = readFileSync(file, "utf8").split(/\r?\n/).filter((line) => line !== "");
   const split = (line: string) => {
@@ -42,7 +37,7 @@ function readCsv(file: string): Row[] {
     for (let i = 0; i < line.length; i++) {
       const letter = line[i];
       if (inQuotes && letter === '"' && line[i + 1] === '"') {
-        cell += '"'; // "" = one quote
+        cell += '"';
         i++;
       } else if (letter === '"') {
         inQuotes = !inQuotes;
@@ -66,12 +61,10 @@ function readCsv(file: string): Row[] {
   });
 }
 
-// -------------------------------------------------------------
 // Part 2: scan ONE server in its own test room.
 // Each room writes to its own small file first. Then only this script
 // adds it to the big results file, so two rooms never write to it at
 // the same moment (that could mix their lines together).
-// -------------------------------------------------------------
 function scanOne(row: Row, number: number): Promise<void> {
   const roomName = `mcp-scan-${number}`;
   const ownFile = `room-${number}.jsonl`;
@@ -116,9 +109,7 @@ function scanOne(row: Row, number: number): Promise<void> {
   });
 }
 
-// -------------------------------------------------------------
 // Part 3: which servers still need a scan?
-// -------------------------------------------------------------
 mkdirSync(RESULTS_DIR, { recursive: true });
 
 const alreadyDone = new Set<string>();
@@ -132,10 +123,8 @@ const ready = readCsv(SERVERS_FILE).filter((row) => row.status === "ready");
 const toScan = ready.filter((row) => !alreadyDone.has(row.name));
 console.log(`${ready.length} ready servers, ${alreadyDone.size} already scanned, ${toScan.length} to go`);
 
-// -------------------------------------------------------------
 // Part 4: the loop. Two "workers" each take the next server from the
 // list until the list is empty.
-// -------------------------------------------------------------
 let next = 0;
 async function worker() {
   while (next < toScan.length) {
@@ -145,9 +134,7 @@ async function worker() {
 }
 await Promise.all(Array.from({ length: AT_THE_SAME_TIME }, worker));
 
-// -------------------------------------------------------------
 // Part 5: a short summary of the whole results file.
-// -------------------------------------------------------------
 const results = readFileSync(RESULTS_FILE, "utf8").trim().split("\n").map((line) => JSON.parse(line));
 const ok = results.filter((r) => r.status === "ok");
 const flagged = ok.filter((r) => r.findings.length > 0);

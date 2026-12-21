@@ -1,21 +1,16 @@
-// =============================================================
 // MCP Guard, Day 6: the proxy with an AI classifier
-// =============================================================
 //
 // Guard sits in the middle, between the host and the real server:
 //
 //   Host (Claude Desktop)  <-->  Guard (this file)  <-->  Real server
 //
-// Guard reads each message, checks it (policy + detectors), and records it.
-// Allowed messages are passed along. Blocked tool calls get a "no" from Guard.
-// A tool's text or answer that looks like a trick to the AI model is
-// flagged (a warning), not blocked.
+// Guard checks each message (policy + detectors), records it, and passes
+// it along, blocks it, or flags it (a warning, but still passed along).
 //
 // How to start it:
 //   mcp-guard [--policy file] [--no-classifier] -- <command> <args...>
 //
 // Run it:   npm run inspect:guard
-// =============================================================
 
 import { spawn } from "node:child_process";
 import * as readline from "node:readline";
@@ -31,20 +26,15 @@ import { loadPolicy } from "./policy.js";
 import type { Policy } from "./policy.js";
 import { blockedReply, hideDeniedTools } from "./reply.js";
 
-// -------------------------------------------------------------
-// Helper: print a log message.
 // console.error writes to STDERR, so it never mixes with the
 // protocol messages on STDOUT. Never use console.log in this file!
-// -------------------------------------------------------------
 function log(message: string) {
   console.error("[guard] " + redact(message));
 }
 
-// -------------------------------------------------------------
 // Step 1: Read the command line.
 // Everything BEFORE "--" is for Guard.
 // Everything AFTER "--" is how to start the real server.
-// -------------------------------------------------------------
 const allArgs = process.argv.slice(2); // skip "node" and "guard.ts"
 const dashIndex = allArgs.indexOf("--"); // -1 means "not found"
 
@@ -107,13 +97,11 @@ if (useClassifier) {
   log("the classifier is off");
 }
 
-// -------------------------------------------------------------
 // Step 2: The Windows problem.
 // On Windows, "npx" is really a script called "npx.cmd". Node can
 // only start .cmd files through a shell, so we turn the shell on.
 // A shell splits text at spaces, so we put quotes around each argument.
 // (Plain "npx" must stay unquoted, or Windows looks in the wrong folder.)
-// -------------------------------------------------------------
 const isWindows = process.platform === "win32";
 const isScript = command === "npx" || command === "npm" || command.endsWith(".cmd");
 const useShell = isWindows && isScript;
@@ -125,12 +113,10 @@ if (useShell) {
   commandArgs = commandArgs.map((arg) => '"' + arg + '"');
 }
 
-// -------------------------------------------------------------
 // Step 3: Start the real server as our child process.
 // stdio is a list of three: [stdin, stdout, stderr]
 //   "pipe"    = give Guard a pipe, so we can write to it / read from it
 //   "inherit" = share Guard's own stderr, so the server's logs still show
-// -------------------------------------------------------------
 log("starting: " + command + " " + commandArgs.join(" "));
 
 const child = spawn(command, commandArgs, {
@@ -138,10 +124,7 @@ const child = spawn(command, commandArgs, {
   shell: useShell,
 });
 
-// -------------------------------------------------------------
-// Helper: turn a line of text into an object.
-// Returns undefined if the line is not valid JSON.
-// -------------------------------------------------------------
+// Turn a line of text into an object, or undefined if it is not valid JSON.
 function parseLine(line: string): unknown {
   try {
     return JSON.parse(line);
@@ -150,12 +133,9 @@ function parseLine(line: string): unknown {
   }
 }
 
-// -------------------------------------------------------------
-// Helper: take the bad tools out of a tools/list reply.
-// First the ones your policy denies, then the ones a detector catches.
-// The AI model reads the tools that are left. It is sometimes wrong,
-// so it only gives a warning, and the tool stays in the list.
-// -------------------------------------------------------------
+// Take the bad tools out of a tools/list reply: first the ones your policy
+// denies, then the ones a detector catches. The AI model is sometimes
+// wrong, so it only gives a warning, and the tool stays in the list.
 async function checkToolList(reply: any) {
   if (policy) reply = hideDeniedTools(reply, policy);
   if (!Array.isArray(reply.result.tools)) return reply; // not a normal list
@@ -168,7 +148,7 @@ async function checkToolList(reply: any) {
     if (reason) {
       log(`ALERT: tool "${name}" is blocked: ${reason}`);
       writeAudit({ dir: "toHost", method: "tools/list", tool: name, decision: "block", reason });
-      continue; // leave it out
+      continue;
     }
 
     const flag = useClassifier ? await inspectToolText(tool) : undefined;
@@ -176,16 +156,13 @@ async function checkToolList(reply: any) {
       log(`ALERT: the text of tool "${name}" is flagged: ${flag}`);
       writeAudit({ dir: "toHost", method: "tools/list", tool: name, decision: "flag", reason: flag });
     }
-    tools.push(tool); // keep it
+    tools.push(tool);
   }
   return { ...reply, result: { ...reply.result, tools } };
 }
 
-// -------------------------------------------------------------
-// Helper: check one message and record it.
-// Returns the line to pass along, or undefined if it was blocked.
-// It is async, because the classifier needs time to read a text.
-// -------------------------------------------------------------
+// Check one message and record it. Returns the line to pass along, or
+// undefined if it was blocked. Async, because the classifier takes time.
 async function checkMessage(line: string, dir: "toServer" | "toHost"): Promise<string | undefined> {
   const msg = parseLine(line);
   const kind = classify(msg);
@@ -268,12 +245,10 @@ async function checkMessage(line: string, dir: "toServer" | "toHost"): Promise<s
   return line;
 }
 
-// -------------------------------------------------------------
 // Step 4: Loop A. Host -> Guard -> server
 // readline removes the "\n" from each line, so we add it back.
 // "for await" finishes one line before it takes the next one, so the
 // messages stay in order.
-// -------------------------------------------------------------
 const hostLines = readline.createInterface({ input: process.stdin });
 
 async function readHost() {
@@ -286,9 +261,7 @@ async function readHost() {
 }
 readHost();
 
-// -------------------------------------------------------------
 // Step 5: Loop B. Server -> Guard -> host
-// -------------------------------------------------------------
 const serverLines = readline.createInterface({ input: child.stdout });
 
 async function readServer() {
@@ -301,9 +274,7 @@ async function readServer() {
 }
 const serverDone = readServer();
 
-// -------------------------------------------------------------
 // Step 6: Stop cleanly.
-// -------------------------------------------------------------
 
 // The host hung up. Close the server's stdin so it can finish and
 // stop by itself. If it is still running after 2 seconds, kill it.
@@ -313,9 +284,8 @@ hostLines.on("close", () => {
   setTimeout(() => child.kill(), 2000);
 });
 
-// The server stopped. Finish checking its last answers, then stop
-// too, with the same exit code.
-// (code is null if the server was killed, so we use 1 instead.)
+// The server stopped. Finish checking its last answers, then stop too,
+// with the same exit code (null if the server was killed, so 1 instead).
 child.on("close", async (code) => {
   await serverDone;
   log("server stopped with code " + code);

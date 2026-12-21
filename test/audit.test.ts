@@ -1,9 +1,7 @@
-// =============================================================
 // Tests for the audit log: is every call written down, even when
 // the server crashes before it replies?
 //
 // Run with:   npm test
-// =============================================================
 
 import { spawn } from "node:child_process";
 import * as fs from "node:fs";

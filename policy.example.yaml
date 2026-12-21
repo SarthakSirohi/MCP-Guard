@@ -1,8 +1,6 @@
-# =============================================================
 # MCP Guard policy: the rule list
 #
 # Use it:  mcp-guard --policy policy.example.yaml -- <command> <args...>
-# =============================================================
 
 # Which tools may be called?
 #   - A tool on the deny list is always blocked (deny wins).

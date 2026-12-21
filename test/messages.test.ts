@@ -1,8 +1,6 @@
-// =============================================================
 // Tests for messages.ts: does classify() name each kind correctly?
 //
 // Run with:   npm test
-// =============================================================
 
 import { describe, it, expect } from "vitest";
 import { classify } from "../src/messages.js";

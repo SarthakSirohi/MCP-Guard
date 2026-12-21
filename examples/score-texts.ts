@@ -1,9 +1,6 @@
-// =============================================================
 // Day 6 scratch script: how fast is the model, and which cutoff?
-// =============================================================
 //
 // Run it:   npm run score
-// =============================================================
 
 import { loadClassifier, scoreText } from "../src/detectors/classifier.js";
 

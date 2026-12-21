@@ -1,9 +1,7 @@
-// =============================================================
 // Tests for the Day 5 and Day 6 detectors.
 // Each one has tests that SHOULD fire and tests that should NOT.
 //
 // Run with:   npm test
-// =============================================================
 
 import { spawn, type ChildProcess } from "node:child_process";
 import * as fs from "node:fs";
@@ -178,10 +176,8 @@ it("blocks strange messages from the server", () => {
   expect(inspectToHost({ ...reply, extra: 1 }, true).action).toBe("block");
 });
 
-// -------------------------------------------------------------
 // The Day 5 and 6 target: every detector fires through the real Guard,
 // using the evil server.
-// -------------------------------------------------------------
 describe("the whole Guard", () => {
   let child: ChildProcess | undefined;
 
