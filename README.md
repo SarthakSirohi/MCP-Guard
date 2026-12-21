@@ -6,6 +6,8 @@ A security guard that sits between your AI app (like Claude Code) and an MCP ser
 
 An MCP server gives your AI new tools, and the AI trusts what the server says. A bad server can hide orders in a tool's description or answer, change a tool after you approved it, or receive a password that the AI should never have sent. MCP Guard reads every message between the two, blocks what breaks the rules, and writes down every tool call.
 
+The same checks also come as a **scanner**, which checks a server's tools once and writes a report. See [Scan a server once](#scan-a-server-once).
+
 ## How it works
 
 ```mermaid
@@ -98,6 +100,46 @@ In the log, each request that Guard passes along has two lines: `sent` and `fini
 | `the tool changed since it was pinned` | The server changed the tool. If you expected that, delete the tool's line in `.mcp-guard/pins.json` and restart |
 | `the pin could not be checked` | Guard must be able to write to the folder it was started in |
 
+## Scan a server once
+
+Guard protects you **while** you use a server. The scanner checks a server **once**. It starts the server, reads its tool list, checks every tool with Guard's detectors, adds one line to `scan-results.jsonl`, and stops.
+
+```
+npm run scan -- -- npx tsx examples/evil-server.ts
+```
+
+To skip the AI model, add `--no-classifier` before the second `--`.
+
+Each line of the report has:
+
+| Field | Meaning |
+|---|---|
+| `status` | `ok`, or `failed` with an `error` (many servers crash without an API key) |
+| `serverInfo` | the name and version the server gives |
+| `toolCount` | how many tools it has |
+| `findings` | for each problem: the tool, which detector found it (`description`, `secret` or `classifier`), and why |
+| `tools` | the full text of every tool, so you can check findings later without scanning again |
+
+A finding is a **clue, not proof**. Check each one by hand with the [5 questions](research/judging-rules.md).
+
+**Scanning runs the server's code.** Only scan servers you don't know inside the Docker test room below, never directly on your computer.
+
+### The Docker test room
+
+You need [Docker Desktop](https://www.docker.com/products/docker-desktop/). Build the test room once, and again after you change the code:
+
+```
+docker build -t mcp-guard-sandbox .
+```
+
+Then scan one server inside it (PowerShell or Git Bash):
+
+```
+docker run --rm --cap-drop ALL --security-opt no-new-privileges --memory 1g --cpus 1 -v "${PWD}/results:/app/results" mcp-guard-sandbox -- npx -y @modelcontextprotocol/server-filesystem /tmp
+```
+
+The box has none of your files, keys or logins. It shares only the `results/` folder, so the report comes out in `results/scan-results.jsonl`. The box is thrown away after each scan. The [Dockerfile](Dockerfile) explains each option.
+
 ## Commands
 
 Run these in the `MCP-guard` folder. Press Ctrl+C to stop the ones that keep running.
@@ -111,6 +153,9 @@ Run these in the `MCP-guard` folder. Press Ctrl+C to stop the ones that keep run
 | `npm run bench` | Runs the benchmark. Takes a few minutes and replaces `bench/results.json` |
 | `npm run bench:held-out` | The same for the held-out cases. Replaces `bench/results-held-out.json` |
 | `npm run score` | Shows the classifier's scores for some sample texts |
+| `npm run scan -- -- <command>` | Scans one server once and adds a line to `scan-results.jsonl` |
+| `npm run collect` | Makes a new list of public servers. **Replaces** `research/servers.csv` |
+| `npm run scan-all` | Scans every `ready` server in `research/servers.csv`, each in its own test room |
 | `npm test` | Runs the tests |
 | `npm run typecheck` | Checks the types |
 
@@ -169,6 +214,16 @@ Most new attacks are only flagged, so they **still reach the AI**. 20 cases is s
 
 Run it yourself with `npm run bench` and `npm run bench:held-out`.
 
+## Research: scanning public MCP servers
+
+We use the scanner on real MCP servers from npm. [research/README.md](research/README.md) explains how they were picked.
+
+1. **Make the list.** `npm run collect` takes the 100 most-downloaded MCP servers on npm and 100 spread evenly across the [official MCP registry](https://registry.modelcontextprotocol.io). Each one was then started once in the test room and marked in [research/servers.csv](research/servers.csv). 115 of the 200 started and listed their tools (`ready`). The rest `failed`, had `no tools`, or were `removed` because they are libraries, not servers. Running `npm run collect` again replaces this file and its marks.
+2. **Scan them.** `npm run scan-all` scans every `ready` server, each in a fresh test room, 2 at a time. Docker Desktop must be running and the test room must be built. The results go to `results/scan-results.jsonl`. If the run stops halfway, start it again: servers already scanned are skipped.
+3. **Judge each finding by hand** with the [5 questions](research/judging-rules.md): is it harmful, risky or harmless?
+
+We only run code that we download ourselves. Servers that are someone else's live website were left out. The scan results are **not in this repo**, because they name servers whose problems may not be fixed yet (`results/` is in `.gitignore`).
+
 ## Known limits
 
 - **Guard does not sandbox the server.** The server is a normal program running with your user account. It can read your files and use the internet without asking Guard, which only sees the MCP messages. Only run servers you would also run without Guard.
@@ -180,5 +235,6 @@ Run it yourself with `npm run bench` and `npm run bench:held-out`.
 - **The first version of a tool is trusted** if it looks clean. Guard notices a changed name, description or input, but not changed code.
 - **Guard can be wrong.** For example, it blocks the harmless placeholder `sk-your-openai-api-key-here`, and it flags the harmless `read_file` tool of the official filesystem server.
 - **Only local servers work,** the kind started with a command (stdio). Servers with a web address do not.
+- **The scanner only reads tool lists.** It does not call any tool, so it misses tricks in answers and tools that change later. Servers that need an API key often fail before they show any tools.
 
 [NOTES.md](NOTES.md) explains how each part was built, day by day.
