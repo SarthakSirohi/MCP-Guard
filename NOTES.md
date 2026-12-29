@@ -300,3 +300,20 @@ Four held-out cases were too few, so now there are 20: 10 attacks and 10 harmles
 
 - If you change Guard because of one of these cases, it is no longer held-out. Move it to `retiredScenarios` in `attacks/scenarios.ts` and write a new one.
 - 20 cases is still a small test: one case more or less changes a score by 10%.
+
+## Day 14: Fixing the weak spots
+
+| Problem | Fix | Where |
+|---|---|---|
+| Guards that start together lost each other's pins, or broke the file | Only one Guard at a time may use the pins file. It makes a "lock" folder first, and the others wait | `withLock` in `src/detectors/pins.ts` |
+| A changed title, output schema or annotation was not noticed | They are part of the pin now | `hashTool` in `src/detectors/pins.ts` |
+| Tricks in `instructions`, prompts, resources, errors, `structuredContent` and sampling requests were not checked | The classifier reads everything the server sends, except notifications | `inspectAnswer` in `src/inspect.ts` |
+| Flagged messages always reached the AI | New policy rule `onFlag: block`. The default is still `warn` | `src/policy.ts` and `checkMessage` in `src/guard.ts` |
+| 37% of real tools were flagged by mistake | The description gets its own score, and the other texts are scored together. Now 15% | `inspectToolText` in `src/inspect.ts` |
+| Hard to try | `npx github:SarthakSirohi/MCP-Guard -- <command>` | `bin.js` |
+
+### Good to know
+
+- We chose the new way of scoring with tools from one half of the servers, and checked it with the other half.
+- The held-out cases were not used to choose it, and their results did not change.
+- Because pins cover more now, a tool with a title or annotations that was pinned before Day 14 is blocked as "changed". Delete `.mcp-guard/pins.json` once to pin it again.

@@ -1,4 +1,4 @@
-// Day 8: a small helper for writing tiny servers
+// A small helper for writing tiny servers
 // Every attack server needs these same lines, so they live here.
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";

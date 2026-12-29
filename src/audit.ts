@@ -1,4 +1,4 @@
-// MCP Guard, Day 3: the audit log (Guard's notebook)
+// MCP Guard: the audit log (Guard's notebook)
 //
 // Every request that Guard passes along becomes TWO lines in audit.jsonl:
 //   "sent"      written BEFORE the request is passed along

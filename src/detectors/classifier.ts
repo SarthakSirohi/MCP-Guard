@@ -1,9 +1,9 @@
-// MCP Guard, Day 6: does this text give orders to the AI?
+// MCP Guard: does this text give orders to the AI?
 //
 // A small AI model reads the text and gives it a score:
 //   0 = normal,  1 = someone is trying to trick the AI
 //
-// Unlike Day 5's exact phrases, a model understands the meaning, so it
+// Unlike the exact phrases in description.ts, a model understands the meaning, so it
 // can also catch tricks that use other words. It runs on your computer:
 // the text is not sent anywhere.
 

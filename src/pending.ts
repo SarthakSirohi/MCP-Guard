@@ -1,4 +1,4 @@
-// MCP Guard, Day 3: remember who is waiting for a reply
+// MCP Guard: remember who is waiting for a reply
 //
 // A reply only says "answer for id 5". It does not say which tool
 // was called. So we write down each request when it goes past, and

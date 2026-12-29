@@ -1,4 +1,4 @@
-// Day 6 scratch script: how fast is the model, and which cutoff?
+// How fast is the model, and which cutoff?
 //
 // Run it:   npm run score
 

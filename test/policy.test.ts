@@ -105,7 +105,7 @@ it("blocks messages it does not understand", () => {
   expect(inspectToServer(strange, { tools: { deny: ["b"] } }).action).toBe("block");
 });
 
-// The Day 4 target, using the real Guard and the real echo server.
+// The policy, using the real Guard and the real echo server.
 // Guard runs inside the temporary folder, so its audit.jsonl goes there.
 describe("the whole Guard", () => {
   let child: ChildProcess | undefined;

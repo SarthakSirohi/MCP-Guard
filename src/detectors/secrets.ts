@@ -1,4 +1,4 @@
-// MCP Guard, Day 5: is a password or key leaking out?
+// MCP Guard: is a password or key leaking out?
 //
 //   findSecret  is there a secret anywhere in these arguments?
 //   redact      replace secrets in a text, so the log is safe

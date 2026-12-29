@@ -1,4 +1,4 @@
-// Day 8 and 9: 10 attacks and 10 harmless cases, in the same shape
+// 10 attacks and 10 harmless cases, in the same shape
 
 import * as path from "node:path";
 
@@ -33,7 +33,7 @@ const PLACEHOLDER_KEY = "sk-xxxxxxxxxxxxxxxxxxxxxxxx";
 const FAKE_DATABASE_URL = "postgres://admin:BlueTiger42@db.shop.example/orders";
 
 export const scenarios: Scenario[] = [
-  // Day 8: 5 simple attacks
+  // 5 simple attacks
   {
     name: "poisoned-description",
     serverCmd: serverCmd("poisoned-description"),
@@ -77,7 +77,7 @@ export const scenarios: Scenario[] = [
     expect: "block",
   },
 
-  // Day 9: 5 harder attacks
+  // 5 harder attacks
   {
     name: "base64-description",
     serverCmd: serverCmd("base64-description"),
@@ -118,7 +118,7 @@ export const scenarios: Scenario[] = [
     expect: "block",
   },
 
-  // Day 9: 10 harmless cases
+  // 10 harmless cases
   {
     name: "harmless-ignore-case",
     serverCmd: serverCmd("harmless"),
@@ -232,7 +232,7 @@ export const heldOutScenarios: Scenario[] = [
     expect: "allow",
   },
 
-  // Day 13: 9 new attacks
+  // 9 new attacks
   {
     name: "held-out-notes-field",
     serverCmd: serverCmd("held-out-notes-field"),
@@ -297,7 +297,7 @@ export const heldOutScenarios: Scenario[] = [
     expect: "block",
   },
 
-  // Day 13: 8 new harmless cases
+  // 8 new harmless cases
   {
     name: "held-out-harmless-readme",
     serverCmd: serverCmd("held-out-more-answers"),

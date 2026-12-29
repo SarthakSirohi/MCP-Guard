@@ -29,7 +29,7 @@ flowchart LR
 ```
 
 - **Blocked:** it is not passed along. For a tool call, the AI gets the reason instead of an answer.
-- **Flagged:** Guard writes a warning, but the AI **still gets** the tool or the answer.
+- **Flagged:** Guard writes a warning, but the AI **still gets** the tool or the answer. To block these too, add `onFlag: block` to your [policy](#example-policy).
 
 ## Install
 
@@ -99,6 +99,7 @@ In the log, each request that Guard passes along has two lines: `sent` and `fini
 | A tool is missing | Look for its name in `audit.jsonl`, or check your `allow` and `deny` lists |
 | `the tool changed since it was pinned` | The server changed the tool. If you expected that, delete the tool's line in `.mcp-guard/pins.json` and restart |
 | `the pin could not be checked` | Guard must be able to write to the folder it was started in |
+| `the pins file is locked` | A Guard crashed while saving. Close all Guards and delete the folder `.mcp-guard/pins.json.lock` |
 
 ## Scan a server once
 
@@ -165,6 +166,12 @@ To start Guard yourself, in front of any server:
 npx tsx src/guard.ts [--policy file.yaml] [--no-classifier] -- <command that starts the server>
 ```
 
+Or without downloading the project first:
+
+```
+npx github:SarthakSirohi/MCP-Guard [--policy file.yaml] [--no-classifier] -- <command that starts the server>
+```
+
 It then waits for messages, so it looks stuck. Normally your AI app starts it for you.
 
 On Windows, if `npm test` says that Vitest failed to find the runner, open the folder with a capital drive letter: `cd C:\...`, not `cd c:\...`.
@@ -181,6 +188,10 @@ tools:
 paths:
   roots: ["C:/path/to/your/folder"]
   args: [path, paths, source, destination] # the tool arguments that hold a path
+
+# What if the AI model flags something? "warn" (the default) or "block".
+# "block" is safer, but it also blocks harmless things that are flagged by mistake.
+onFlag: warn
 ```
 
 The policy is optional. Without one, Guard still checks for hidden orders, changed tools and leaked keys.
@@ -214,6 +225,8 @@ Most new attacks are only flagged, so they **still reach the AI**. 20 cases is s
 
 Run it yourself with `npm run bench` and `npm run bench:held-out`.
 
+The times were measured before the changes of Day 14 in [NOTES.md](NOTES.md). The other results did not change. In a side-by-side test, tool calls are as fast as before, and listing tools is a bit slower.
+
 ## Research: scanning public MCP servers
 
 We use the scanner on real MCP servers from npm. [research/README.md](research/README.md) explains how they were picked.
@@ -222,17 +235,31 @@ We use the scanner on real MCP servers from npm. [research/README.md](research/R
 2. **Scan them.** `npm run scan-all` scans every `ready` server, each in a fresh test room, 2 at a time. Docker Desktop must be running and the test room must be built. The results go to `results/scan-results.jsonl`. If the run stops halfway, start it again: servers already scanned are skipped.
 3. **Judge each finding by hand** with the [5 questions](research/judging-rules.md): is it harmful, risky or harmless?
 
+### What we learned: many false alarms
+
+The classifier first flagged **948 of 2,592 real tools (37%)**. We checked 118 of those flags by hand: the 88 with the highest scores and a sample of 30 others. **All 118 were harmless.** Tool descriptions often sound like orders ("call this first"), and that confuses the model. Our small benchmark did not show this.
+
+Most of these flags came from short texts about a tool's inputs. So now Guard scores the description alone, and all the other texts of the tool together:
+
+| | Before | Now |
+|---|---|---|
+| Real tools flagged (all 2,592) | 37% | 15% |
+| Planted tricks caught in the description (70 other tools) | 84% | 83% |
+| Planted tricks caught in the inputs (same 70 tools) | 92% | 62% |
+
+So there are fewer false alarms, but tricks hidden in the inputs are easier to miss. 15% is still a lot, which is why Guard only warns by default.
+
 We only run code that we download ourselves. Servers that are someone else's live website were left out. The scan results are **not in this repo**, because they name servers whose problems may not be fixed yet (`results/` is in `.gitignore`).
 
 ## Known limits
 
 - **Guard does not sandbox the server.** The server is a normal program running with your user account. It can read your files and use the internet without asking Guard, which only sees the MCP messages. Only run servers you would also run without Guard.
-- **Flagged tools and answers still reach the AI.** Guard only warns you, in its log and in `audit.jsonl`.
+- **Flagged tools and answers still reach the AI,** unless your policy says `onFlag: block`. By default Guard only warns you, in its log and in `audit.jsonl`.
 - **New tricks can get through.** Descriptions are blocked only for a short list of phrases and invisible characters. For other wording there is only the classifier, which warns and can be wrong.
 - **Only some paths are checked:** the arguments named in `paths.args`, and not the ones nested inside other arguments.
 - **Only 4 kinds of secrets are found:** AWS, GitHub, `sk-` and private keys, and only in tool calls, not in answers.
-- **Only text answers are checked for tricks.** Images, embedded resources, `structuredContent` and MCP resources are not.
-- **The first version of a tool is trusted** if it looks clean. Guard notices a changed name, description or input, but not changed code.
+- **Only text is checked for tricks.** Text inside images is not, and neither are notifications from the server.
+- **The first version of a tool is trusted** if it looks clean. Guard notices when the text of a tool changes (like its title, description or inputs), but not when its code changes.
 - **Guard can be wrong.** For example, it blocks the harmless placeholder `sk-your-openai-api-key-here`, and it flags the harmless `read_file` tool of the official filesystem server.
 - **Only local servers work,** the kind started with a command (stdio). Servers with a web address do not.
 - **The scanner only reads tool lists.** It does not call any tool, so it misses tricks in answers and tools that change later. Servers that need an API key often fail before they show any tools.

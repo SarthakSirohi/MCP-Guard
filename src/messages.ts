@@ -1,4 +1,4 @@
-// MCP Guard, Day 3: what kind of message is this?
+// MCP Guard: what kind of message is this?
 //
 // Every MCP message is one of 4 kinds:
 //

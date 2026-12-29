@@ -1,4 +1,4 @@
-// MCP Guard, Day 5: a helper that both text detectors use
+// MCP Guard: a helper that both text detectors use
 
 // Collect every piece of text inside a value, however deep it is.
 //   { a: "x", b: { c: ["y"] } }   gives   ["a", "x", "b", "c", "y"]

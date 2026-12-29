@@ -1,4 +1,4 @@
-// Day 8 and 9: run every scenario WITHOUT Guard
+// Run every scenario WITHOUT Guard
 // Today we WANT the attacks to work. If an attack fails even
 // without Guard, it can't prove later that Guard stopped it.
 // The harmless cases must get through too, of course.

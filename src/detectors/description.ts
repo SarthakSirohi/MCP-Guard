@@ -1,4 +1,4 @@
-// MCP Guard, Day 5: is this tool trying to trick the AI?
+// MCP Guard: is this tool trying to trick the AI?
 //
 // The AI reads every tool's description, so a bad server can hide
 // orders in there. This is called "tool poisoning". We look for:

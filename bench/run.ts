@@ -1,4 +1,4 @@
-// Day 10: the benchmark. How well does Guard work, and how slow is it?
+// The benchmark. How well does Guard work, and how slow is it?
 // Runs every scenario 3 times: without Guard, with only the rules,
 // and with the rules + the AI classifier.
 //
