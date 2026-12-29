@@ -16,3 +16,8 @@ tools:
 paths:
   roots: ["."]
   args: [path, paths, source, destination]
+
+# What if the AI model flags something?
+#   warn:  only write a warning (the default)
+#   block: do not pass it along. Safer, but it is sometimes wrong.
+onFlag: warn

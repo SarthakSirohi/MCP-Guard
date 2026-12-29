@@ -1,4 +1,4 @@
-// MCP Guard, Day 4: messages that Guard writes or changes itself
+// MCP Guard: messages that Guard writes or changes itself
 
 import { checkTool } from "./policy.js";
 import type { Policy } from "./policy.js";
@@ -16,6 +16,12 @@ export function blockedReply(id: RequestId, reason: string) {
       isError: true,
     },
   };
+}
+
+// The "no" for every other request. Only a tool call has "content" to put a
+// reason in, so the rest get a normal error.
+export function blockedError(id: RequestId, reason: string) {
+  return { jsonrpc: "2.0", id, error: { code: -32000, message: "Blocked by MCP Guard: " + reason } };
 }
 
 // Take the tools that are not allowed out of a tools/list reply,

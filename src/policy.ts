@@ -1,4 +1,4 @@
-// MCP Guard, Day 4: the policy engine (the bouncer's rule list)
+// MCP Guard: the policy engine (the bouncer's rule list)
 //
 //   loadPolicy  reads the YAML file and checks it
 //   checkTool   may this tool be used?
@@ -29,6 +29,8 @@ export const policySchema = z.strictObject({
       args: z.array(z.string()).min(1).default(["path", "paths", "source", "destination"]),
     })
     .optional(),
+  // What to do when the AI model flags something: only warn (the default), or block it?
+  onFlag: z.enum(["warn", "block"]).optional(),
 });
 
 export type Policy = z.infer<typeof policySchema>;

@@ -1,4 +1,4 @@
-// MCP Guard, Day 6: the proxy with an AI classifier
+// MCP Guard: the proxy with an AI classifier
 //
 // Guard sits in the middle, between the host and the real server:
 //
@@ -18,13 +18,13 @@ import { writeAudit } from "./audit.js";
 import { loadClassifier } from "./detectors/classifier.js";
 import { loadPins } from "./detectors/pins.js";
 import { redact } from "./detectors/secrets.js";
-import { inspectAnswer, inspectToHost, inspectToolText, inspectToServer, inspectTool } from "./inspect.js";
+import { blockedTools, inspectAnswer, inspectToHost, inspectToolText, inspectToServer, inspectTool } from "./inspect.js";
 import { classify } from "./messages.js";
 import { addRequest, hostRequests, serverRequests, takeRequest } from "./pending.js";
 import type { PendingRequest, RequestId, RequestMessage } from "./pending.js";
 import { loadPolicy } from "./policy.js";
 import type { Policy } from "./policy.js";
-import { blockedReply, hideDeniedTools } from "./reply.js";
+import { blockedError, blockedReply, hideDeniedTools } from "./reply.js";
 
 // console.error writes to STDERR, so it never mixes with the
 // protocol messages on STDOUT. Never use console.log in this file!
@@ -71,6 +71,8 @@ if (policyIndex === -1) {
     process.exit(1);
   }
 }
+
+const blockFlagged = policy?.onFlag === "block";
 
 // Same for the pins: a broken file means we can't see changes, so stop.
 try {
@@ -134,8 +136,8 @@ function parseLine(line: string): unknown {
 }
 
 // Take the bad tools out of a tools/list reply: first the ones your policy
-// denies, then the ones a detector catches. The AI model is sometimes
-// wrong, so it only gives a warning, and the tool stays in the list.
+// denies, then the ones a detector catches. The AI model is sometimes wrong,
+// so it only gives a warning, unless your policy says "onFlag: block".
 async function checkToolList(reply: any) {
   if (policy) reply = hideDeniedTools(reply, policy);
   if (!Array.isArray(reply.result.tools)) return reply; // not a normal list
@@ -154,7 +156,11 @@ async function checkToolList(reply: any) {
     const flag = useClassifier ? await inspectToolText(tool) : undefined;
     if (flag) {
       log(`ALERT: the text of tool "${name}" is flagged: ${flag}`);
-      writeAudit({ dir: "toHost", method: "tools/list", tool: name, decision: "flag", reason: flag });
+      writeAudit({ dir: "toHost", method: "tools/list", tool: name, decision: blockFlagged ? "block" : "flag", reason: flag });
+      if (blockFlagged) {
+        blockedTools.set(name, flag); // so calling it is blocked too
+        continue;
+      }
     }
     tools.push(tool);
   }
@@ -199,12 +205,35 @@ async function checkMessage(line: string, dir: "toServer" | "toHost"): Promise<s
     return undefined;
   }
 
+  const ms = request && Date.now() - request.startedAt; // before the classifier adds its own time
+
+  // Anything the server sends can reach the AI, so the model reads it.
+  // Not here: a tool list (checkToolList reads it) and notifications.
+  let flag: string | undefined;
+  const isToolList = !toServer && kind === "success" && request?.method === "tools/list";
+  if (useClassifier && !toServer && kind !== "notification" && !isToolList) {
+    const { result, error, params, method } = msg as any;
+    flag = await inspectAnswer(result ?? error ?? params ?? {});
+    const what = request?.toolName ? `answer of tool "${request.toolName}"` : `"${request?.method ?? method ?? kind}" message`;
+    if (flag) log(`ALERT: the ${what} is flagged: ${flag}`);
+  }
+  const blocked = flag !== undefined && blockFlagged;
+  const decision = blocked ? "block" : flag ? "flag" : "forward";
+
+  // Flagged, and not an answer: drop it. If it is a request from the server,
+  // say "no" to the server.
+  if (blocked && !request) {
+    writeAudit({ id: id ?? undefined, dir, method: (msg as { method?: string }).method ?? "unknown", decision, reason: flag });
+    if (kind === "request") child.stdin.write(JSON.stringify(blockedError(id!, flag!)) + "\n");
+    return undefined;
+  }
+
   if (kind === "request") {
     const sent = addRequest(toServer ? hostRequests : serverRequests, msg as RequestMessage);
 
     // Write it down BEFORE it is passed along. If the server crashes and
     // never replies, the log still shows that this request was made.
-    writeAudit({ event: "sent", id, dir, method: sent.method, tool: sent.toolName, decision: "forward" });
+    writeAudit({ event: "sent", id, dir, method: sent.method, tool: sent.toolName, decision, reason: flag });
   }
 
   // The server says its tools changed. The host will ask for the list
@@ -218,28 +247,23 @@ async function checkMessage(line: string, dir: "toServer" | "toHost"): Promise<s
   }
 
   if (request) {
-    const ms = Date.now() - request.startedAt; // before the classifier adds its own time
-
-    let flag: string | undefined;
-    if (useClassifier && !toServer && kind === "success" && request.method === "tools/call") {
-      flag = await inspectAnswer((msg as { result: unknown }).result);
-      if (flag) log(`ALERT: the answer of tool "${request.toolName}" is flagged: ${flag}`);
-    }
-
     writeAudit({
       event: "finished",
       id,
       dir: toServer ? "toHost" : "toServer", // the way the REQUEST went
       method: request.method,
       tool: request.toolName,
-      decision: flag ? "flag" : "forward",
+      decision,
       reason: flag,
       ms,
     });
 
-    if (!toServer && kind === "success" && request.method === "tools/list") {
-      return JSON.stringify(await checkToolList(msg));
+    // A flagged answer: say "no" to the host.
+    if (blocked) {
+      const no = request.method === "tools/call" ? blockedReply : blockedError;
+      return JSON.stringify(no(id!, flag!));
     }
+    if (isToolList) return JSON.stringify(await checkToolList(msg));
   }
 
   return line;

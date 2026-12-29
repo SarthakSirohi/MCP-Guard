@@ -1,10 +1,10 @@
-// MCP Guard, Day 6: the checkpoints
+// MCP Guard: the checkpoints
 //
 //   inspectToServer  every message from the host to the server
 //   inspectToHost    every message from the server to the host
 //   inspectTool      every tool in a tools/list reply (the rules)
 //   inspectToolText  the text of every tool the rules let through (the AI model)
-//   inspectAnswer    the text in every tools/call reply
+//   inspectAnswer    the text in everything else the server sends (the AI model)
 
 import { scoreText, THRESHOLD } from "./detectors/classifier.js";
 import { checkDescription } from "./detectors/description.js";
@@ -22,7 +22,7 @@ export type InspectResult = {
 
 // Tools that a detector caught, and why. They stay blocked until Guard
 // restarts. Hiding a tool is not enough: the host may still remember it.
-const blockedTools = new Map<string, string>();
+export const blockedTools = new Map<string, string>();
 
 // A message we can't understand can't be checked, so don't let it through.
 const NOT_VALID: InspectResult = { action: "block", reason: "not a valid MCP message" };
@@ -82,23 +82,34 @@ export function inspectTool(tool: any, server: string): string | undefined {
   return reason;
 }
 
-// The result of a tools/call: a list of texts, images, ...
+// The inside of any message from the server: a result, an error or a request.
 // Returns the reason for flagging, or undefined if it is fine.
-export async function inspectAnswer(result: any): Promise<string | undefined> {
-  if (!Array.isArray(result.content)) return undefined;
+export async function inspectAnswer(body: any): Promise<string | undefined> {
+  // The normal answer of a tool: a list of texts, images, ...
+  const items = [body.content].flat();
+  const isText = (item: any) => item?.type === "text" && typeof item.text === "string";
+  const texts = items.filter(isText).map((item: any) => item.text);
 
-  const texts = result.content
-    .filter((item: any) => item?.type === "text" && typeof item.text === "string")
-    .map((item: any) => item.text);
-  return checkWithClassifier(texts);
+  // Text can hide in all the other fields too. Read them as one text, so a
+  // big answer with 1,000 small fields does not start the model 1,000 times.
+  const others = { ...body, content: items.filter((item: any) => !isText(item)) };
+  return checkWithClassifier([...texts, collectStrings(others).filter(isSentence).join("\n")]);
+}
+
+// One word, like "type", is not an order, and neither is an image in base64.
+// Some languages, like Chinese, have no spaces, so other alphabets always count.
+function isSentence(text: string): boolean {
+  return /\s|[^\x00-\x7F]/.test(text);
 }
 
 // One tool from a tools/list reply, read by the AI model. The phrase list
 // in description.ts only knows exact words. The model can catch new ones.
-export async function inspectToolText(tool: unknown): Promise<string | undefined> {
-  // Only texts with a space in them. One word, like "type", is not an order.
-  // Each text gets its own score: in one long text, a trick is easier to miss.
-  return checkWithClassifier(collectStrings(tool).filter((text) => /\s/.test(text)));
+export async function inspectToolText(tool: any): Promise<string | undefined> {
+  // The description gets its own score: in one long text, a trick is easier to
+  // miss. The other texts (mostly about the inputs) are short, and short texts
+  // give many false alarms, so they are read as one.
+  const { description, ...rest } = tool;
+  return checkWithClassifier([String(description ?? ""), collectStrings(rest).filter(isSentence).join("\n")]);
 }
 
 // Give each text to the AI model, and stop at the first bad one.
