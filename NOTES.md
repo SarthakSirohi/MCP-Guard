@@ -317,3 +317,23 @@ Four held-out cases were too few, so now there are 20: 10 attacks and 10 harmles
 - We chose the new way of scoring with tools from one half of the servers, and checked it with the other half.
 - The held-out cases were not used to choose it, and their results did not change.
 - Because pins cover more now, a tool with a title or annotations that was pinned before Day 14 is blocked as "changed". Delete `.mcp-guard/pins.json` once to pin it again.
+
+## Day 15: Three more holes closed
+
+We compared Guard with other guards on npm, and tested what they block and we did not.
+
+| Problem | Fix | Where |
+|---|---|---|
+| A tool that the server added later got a pin and was trusted. A tool that was never in the list could be called too | New tools get a pin only in the first list of a new server. Only tools from the list can be called | `checkPin` in `src/detectors/pins.ts`, `decideTrust` in `src/guard.ts` |
+| Pins, policy and log were in the project. The AI could change them with a tool that writes files | They are in `~/.mcp-guard`, and requests that lead there are blocked | `src/home.ts` |
+| The server got all environment variables, also your keys | It gets the 12 that the MCP SDK calls safe (6 on Mac and Linux), and the ones named under `env` in the policy | `serverEnv` in `src/guard.ts` |
+
+### Good to know
+
+- **Every tool is pinned again** the first time, because the pins moved. The old `.mcp-guard/` folder and `audit.jsonl` in your projects are not used anymore. You can delete them.
+- **A server that needs a key** (like the GitHub server) needs its name under `env` in the policy now.
+- The first list can come in pages. Only a request for the first page can start the trust, so a server can't add a tool on a later page the next time.
+- A tool on your deny list gets a pin too. Otherwise it would look new when you take it off the list.
+- A pin has the project folder in its name, because `node server.js` is a different server in each project.
+- To accept a changed or added tool, delete all lines of that server in `pins.json`. If you delete only one line, that tool looks like it was added later.
+- The benchmark uses its own temporary folder, so it does not add lines to your log anymore.

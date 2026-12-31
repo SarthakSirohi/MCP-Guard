@@ -1,6 +1,7 @@
 # MCP Guard policy: the rule list
 #
-# Use it:  mcp-guard --policy policy.example.yaml -- <command> <args...>
+# Use it:  save it as policy.yaml in the folder .mcp-guard in your home folder,
+#     or:  mcp-guard --policy policy.example.yaml -- <command> <args...>
 
 # Which tools may be called?
 #   - A tool on the deny list is always blocked (deny wins).
@@ -21,3 +22,7 @@ paths:
 #   warn:  only write a warning (the default)
 #   block: do not pass it along. Safer, but it is sometimes wrong.
 onFlag: warn
+
+# Which of your environment variables does the server need, like an API key?
+# It gets only these, and the few that every program needs (like PATH).
+# env: [GITHUB_PERSONAL_ACCESS_TOKEN]

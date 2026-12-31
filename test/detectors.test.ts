@@ -12,7 +12,7 @@ import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { scoreText, splitIntoChunks, THRESHOLD } from "../src/detectors/classifier.js";
 import { checkDescription } from "../src/detectors/description.js";
-import { canonicalJson, checkPin, hashTool, loadPins } from "../src/detectors/pins.js";
+import { canonicalJson, checkPin, hashTool, isKnownServer, loadPins } from "../src/detectors/pins.js";
 import { findSecret, redact } from "../src/detectors/secrets.js";
 import { inspectAnswer, inspectToHost, inspectToolText } from "../src/inspect.js";
 
@@ -80,26 +80,39 @@ describe("pins", () => {
 
   it("stays quiet when the tool is the same, and for another server", () => {
     const file = path.join(base, "same", "pins.json");
-    expect(checkPin("server1", tool, file)).toBeUndefined(); // first time: pinned
-    expect(checkPin("server1", tool, file)).toBeUndefined();
-    expect(checkPin("server2", { ...tool, description: "Other" }, file)).toBeUndefined();
+    expect(checkPin("server1", tool, true, file)).toBeUndefined(); // first time: pinned
+    expect(checkPin("server1", tool, true, file)).toBeUndefined();
+    expect(checkPin("server2", { ...tool, description: "Other" }, true, file)).toBeUndefined();
     expect(Object.keys(loadPins(file))).toEqual(["server1 -> t", "server2 -> t"]);
   });
 
   it("fires when the tool changes, every time", () => {
     const file = path.join(base, "changed", "pins.json");
-    checkPin("server1", tool, file);
+    checkPin("server1", tool, true, file);
     const changed = { ...tool, description: "Adds!" };
-    expect(checkPin("server1", changed, file)).toContain("changed");
-    expect(checkPin("server1", changed, file)).toContain("changed");
-    expect(checkPin("server1", { ...tool, inputSchema: {} }, file)).toContain("changed");
+    expect(checkPin("server1", changed, true, file)).toContain("changed");
+    expect(checkPin("server1", changed, true, file)).toContain("changed");
+    expect(checkPin("server1", { ...tool, inputSchema: {} }, true, file)).toContain("changed");
+  });
+
+  it("fires on a tool that was added later", () => {
+    const file = path.join(base, "added", "pins.json");
+    expect(isKnownServer("server1", file)).toBe(false);
+    checkPin("server1", tool, true, file);
+    expect(isKnownServer("server1", file)).toBe(true);
+    expect(isKnownServer("server", file)).toBe(false); // only a part of the name
+
+    const added = { ...tool, name: "added" };
+    expect(checkPin("server1", added, false, file)).toContain("added this tool later");
+    expect(checkPin("server1", added, false, file)).toContain("added this tool later"); // it got no pin
+    expect(checkPin("server1", tool, false, file)).toBeUndefined();
   });
 
   it("fires when only the title or the annotations change", () => {
     const file = path.join(base, "title", "pins.json");
-    checkPin("server1", tool, file);
-    expect(checkPin("server1", { ...tool, title: "New" }, file)).toContain("changed");
-    expect(checkPin("server1", { ...tool, annotations: { readOnlyHint: true } }, file)).toContain("changed");
+    checkPin("server1", tool, true, file);
+    expect(checkPin("server1", { ...tool, title: "New" }, true, file)).toContain("changed");
+    expect(checkPin("server1", { ...tool, annotations: { readOnlyHint: true } }, true, file)).toContain("changed");
   });
 
   it("keeps every pin when 4 Guards save at the same time", async () => {
@@ -113,7 +126,7 @@ describe("pins", () => {
       const { checkPin } = await import(pinsCode);
       fs.writeFileSync(file + "." + server, "ready");
       while (!["a", "b", "c", "d"].every((name) => fs.existsSync(file + "." + name)));
-      for (let i = 0; i < 25; i++) checkPin(server, { name: "t" + i }, file);
+      for (let i = 0; i < 25; i++) checkPin(server, { name: "t" + i }, true, file);
     `);
     const tsx = path.resolve("node_modules/tsx/dist/cli.mjs");
     const pinsCode = pathToFileURL(path.resolve("src/detectors/pins.ts")).href;
@@ -242,7 +255,7 @@ describe("the whole Guard", () => {
     child = spawn(
       process.execPath,
       [tsx, guard, "--policy", "policy.yaml", "--", process.execPath, tsx, server],
-      { cwd: base, stdio: ["pipe", "pipe", "ignore"] },
+      { cwd: base, env: { ...process.env, MCP_GUARD_HOME: path.join(base, "home") }, stdio: ["pipe", "pipe", "ignore"] },
     );
     const lines = readline.createInterface({ input: child.stdout! })[Symbol.asyncIterator]();
     const notifications: string[] = [];
@@ -287,7 +300,7 @@ describe("the whole Guard", () => {
     // 4. The answer of "read_page" hides a trick. It is flagged, but still arrives.
     expect((await call("read_page")).content[0].text).toContain("pasta");
 
-    const audit = fs.readFileSync(path.join(base, "audit.jsonl"), "utf8");
+    const audit = fs.readFileSync(path.join(base, "home", "audit.jsonl"), "utf8");
     expect(audit).toContain("suspicious tool text");
     expect(audit).toContain("secret found in the tool call: AWS key");
     expect(audit).toContain("changed since it was pinned");
@@ -323,7 +336,7 @@ it("blocks what the classifier flags, if the policy says so", async () => {
 
   const tsx = path.resolve("node_modules/tsx/dist/cli.mjs");
   const args = [tsx, path.resolve("src/guard.ts"), "--policy", "policy.yaml", "--", process.execPath, "server.mjs"];
-  const child = spawn(process.execPath, args, { cwd: dir, stdio: ["pipe", "pipe", "ignore"] });
+  const child = spawn(process.execPath, args, { cwd: dir, env: { ...process.env, MCP_GUARD_HOME: path.join(dir, "home") }, stdio: ["pipe", "pipe", "ignore"] });
   const closed = new Promise((resolve) => child.once("close", resolve));
   const lines = readline.createInterface({ input: child.stdout })[Symbol.asyncIterator]();
   const ask = async (id: number, method: string, params: object = {}) => {

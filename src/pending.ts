@@ -13,6 +13,7 @@ export type RequestId = string | number;
 export type PendingRequest = {
   method: string;
   toolName?: string; // only for "tools/call"
+  isNextPage?: boolean; // only for "tools/list": a long list comes in pages
   startedAt: number; // time in milliseconds
 };
 
@@ -29,6 +30,11 @@ export function addRequest(map: PendingMap, msg: RequestMessage): PendingRequest
 
   if (msg.method === "tools/call" && typeof msg.params?.name === "string") {
     request.toolName = msg.params.name;
+  }
+
+  // The "cursor" says where the next page starts. The first page has none.
+  if (msg.method === "tools/list" && msg.params?.cursor) {
+    request.isNextPage = true;
   }
 
   map.set(msg.id, request);

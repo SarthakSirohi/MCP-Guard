@@ -11,6 +11,7 @@ import { checkDescription } from "./detectors/description.js";
 import { checkPin } from "./detectors/pins.js";
 import { findSecret } from "./detectors/secrets.js";
 import { collectStrings } from "./detectors/strings.js";
+import { touchesOwnFiles } from "./home.js";
 import { classify } from "./messages.js";
 import { checkCall } from "./policy.js";
 import type { Policy } from "./policy.js";
@@ -23,6 +24,9 @@ export type InspectResult = {
 // Tools that a detector caught, and why. They stay blocked until Guard
 // restarts. Hiding a tool is not enough: the host may still remember it.
 export const blockedTools = new Map<string, string>();
+
+// Tools that the host got to see in a tool list. Only these may be called.
+export const listedTools = new Set<string>();
 
 // A message we can't understand can't be checked, so don't let it through.
 const NOT_VALID: InspectResult = { action: "block", reason: "not a valid MCP message" };
@@ -41,9 +45,19 @@ export function inspectToServer(msg: unknown, policy?: Policy): InspectResult {
     const caught = blockedTools.get(String(params?.name));
     if (caught) return { action: "block", reason: caught };
 
-    // 3. Is there a secret in the arguments?
+    // 3. Is the tool in the server's list? If not, we never checked it.
+    if (!listedTools.has(String(params?.name))) {
+      return { action: "block", reason: "this tool is not in the server's tool list (ask for the list first)" };
+    }
+
+    // 4. Is there a secret in the arguments?
     const secret = findSecret(params);
     if (secret) return { action: "block", reason: `secret found in the tool call: ${secret}` };
+  }
+
+  // Any request, not only a tool call: "resources/read" can read a file too.
+  if (method !== undefined && collectStrings(params).some(touchesOwnFiles)) {
+    return { action: "block", reason: "the request leads to Guard's own files" };
   }
 
   return { action: "forward" };
@@ -63,21 +77,22 @@ export function inspectToHost(msg: unknown, expected: boolean): InspectResult {
   return { action: "forward" };
 }
 
-// One tool from a tools/list reply.
+// One tool from a tools/list reply. trustNew: see checkPin.
 // Returns the reason for blocking, or undefined if it is fine.
-export function inspectTool(tool: any, server: string): string | undefined {
+export function inspectTool(tool: any, server: string, trustNew: boolean): string | undefined {
   const name = String(tool?.name);
-  let reason = blockedTools.get(name) ?? checkDescription(tool);
 
-  if (!reason) {
-    try {
-      reason = checkPin(server, tool);
-    } catch (error) {
-      // We could not read or save the pin. Not sure = block.
-      reason = "the pin could not be checked: " + (error as Error).message;
-    }
+  // Always check the pin, also for a tool that is blocked anyway. Without
+  // a pin, it would look like a tool that the server added later.
+  let pinProblem: string | undefined;
+  try {
+    pinProblem = checkPin(server, tool, trustNew);
+  } catch (error) {
+    // We could not read or save the pin. Not sure = block.
+    pinProblem = "the pin could not be checked: " + (error as Error).message;
   }
 
+  const reason = blockedTools.get(name) ?? checkDescription(tool) ?? pinProblem;
   if (reason) blockedTools.set(name, reason);
   return reason;
 }

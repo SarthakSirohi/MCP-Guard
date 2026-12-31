@@ -10,13 +10,20 @@
 import { randomUUID } from "node:crypto";
 import { appendFileSync } from "node:fs";
 import { redact } from "./detectors/secrets.js";
+import { homeFile } from "./home.js";
 import type { RequestId } from "./pending.js";
 
-const AUDIT_FILE = "audit.jsonl"; // created in the folder Guard was started from
+const AUDIT_FILE = homeFile("audit.jsonl");
 
 // A random name for this run of Guard. Request ids start again from a low
 // number in every run, so only session + id together point to one request.
 const SESSION = randomUUID();
+
+// All your servers share one log, so each line says which server it is about.
+let server: string | undefined;
+export function setAuditServer(name: string) {
+  server = name;
+}
 
 export type AuditEntry = {
   event?: "sent" | "finished"; // only for requests that were passed along
@@ -31,7 +38,7 @@ export type AuditEntry = {
 
 export function writeAudit(entry: AuditEntry) {
   // ts is the time right now. "...entry" copies in all the other fields.
-  const record = { ts: new Date().toISOString(), session: SESSION, ...entry };
+  const record = { ts: new Date().toISOString(), session: SESSION, server, ...entry };
 
   // Take secrets out of every text first, or the log itself would leak them.
   const line = JSON.stringify(record, (_key, value) =>

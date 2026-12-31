@@ -13,18 +13,21 @@
 // Run it:   npm run inspect:guard
 
 import { spawn } from "node:child_process";
+import * as fs from "node:fs";
 import * as readline from "node:readline";
-import { writeAudit } from "./audit.js";
+import { getDefaultEnvironment } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { setAuditServer, writeAudit } from "./audit.js";
 import { loadClassifier } from "./detectors/classifier.js";
-import { loadPins } from "./detectors/pins.js";
+import { isKnownServer, loadPins, PINS_FILE } from "./detectors/pins.js";
 import { redact } from "./detectors/secrets.js";
-import { blockedTools, inspectAnswer, inspectToHost, inspectToolText, inspectToServer, inspectTool } from "./inspect.js";
+import { homeFile, homeFolder, makeHomeFolder, protectFile } from "./home.js";
+import { blockedTools, listedTools, inspectAnswer, inspectToHost, inspectToolText, inspectToServer, inspectTool } from "./inspect.js";
 import { classify } from "./messages.js";
 import { addRequest, hostRequests, serverRequests, takeRequest } from "./pending.js";
 import type { PendingRequest, RequestId, RequestMessage } from "./pending.js";
-import { loadPolicy } from "./policy.js";
+import { checkTool, loadPolicy } from "./policy.js";
 import type { Policy } from "./policy.js";
-import { blockedError, blockedReply, hideDeniedTools } from "./reply.js";
+import { blockedError, blockedReply } from "./reply.js";
 
 // console.error writes to STDERR, so it never mixes with the
 // protocol messages on STDOUT. Never use console.log in this file!
@@ -47,22 +50,34 @@ const guardArgs = allArgs.slice(0, dashIndex);
 let command = allArgs[dashIndex + 1];
 let commandArgs = allArgs.slice(dashIndex + 2);
 
-// The name we use for this server in the pins file: how it is started.
+// The name we use for this server in the pins file: how it is started, and in
+// which folder, because "node server.js" is a different server in each project.
 // redact, because a command can contain an API key.
-const serverName = redact([command, ...commandArgs].join(" "));
+const serverName = redact(`${[command, ...commandArgs].join(" ")} (in ${fs.realpathSync.native(".")})`);
+setAuditServer(serverName);
 
-// Load the rules. If the policy is broken, stop: running without
-// rules while the user thinks they are protected would be worse.
+// Guard's own folder, for the pins and the log.
+try {
+  makeHomeFolder();
+} catch (error) {
+  log(`could not make the folder ${homeFolder()}: ${(error as Error).message}`);
+  process.exit(1);
+}
+
+// Load the rules: the file after --policy, or else policy.yaml in Guard's own
+// folder. If the policy is broken, stop: running without rules while the user
+// thinks they are protected would be worse.
 let policy: Policy | undefined;
 const policyIndex = guardArgs.indexOf("--policy");
-if (policyIndex === -1) {
-  log("no --policy given, so only the detectors are on");
+const policyFile = policyIndex === -1 ? homeFile("policy.yaml") : guardArgs[policyIndex + 1];
+if (!policyFile) {
+  log("--policy needs a file name");
+  process.exit(1);
+}
+if (policyIndex === -1 && !fs.existsSync(policyFile)) {
+  log(`no policy (no --policy, and no ${policyFile}), so only the detectors are on`);
 } else {
-  const policyFile = guardArgs[policyIndex + 1];
-  if (!policyFile) {
-    log("--policy needs a file name");
-    process.exit(1);
-  }
+  protectFile(policyFile);
   try {
     policy = loadPolicy(policyFile);
     log("policy loaded: " + policyFile);
@@ -78,7 +93,7 @@ const blockFlagged = policy?.onFlag === "block";
 try {
   loadPins();
 } catch (error) {
-  log("could not read .mcp-guard/pins.json: " + (error as Error).message);
+  log(`could not read ${PINS_FILE}: ${(error as Error).message}`);
   process.exit(1);
 }
 
@@ -115,6 +130,17 @@ if (useShell) {
   commandArgs = commandArgs.map((arg) => '"' + arg + '"');
 }
 
+// The server does not get all your environment variables, because there can be
+// keys in them. It gets the few that every program needs (like PATH), and the
+// ones that your policy names.
+const serverEnv = getDefaultEnvironment();
+for (const name of policy?.env ?? []) {
+  const value = process.env[name];
+  if (value === undefined) log(`your policy passes ${name} to the server, but it is not set`);
+  else serverEnv[name] = value;
+}
+log("the server gets these environment variables: " + Object.keys(serverEnv).join(", "));
+
 // Step 3: Start the real server as our child process.
 // stdio is a list of three: [stdin, stdout, stderr]
 //   "pipe"    = give Guard a pipe, so we can write to it / read from it
@@ -123,6 +149,7 @@ log("starting: " + command + " " + commandArgs.join(" "));
 
 const child = spawn(command, commandArgs, {
   stdio: ["pipe", "pipe", "inherit"],
+  env: serverEnv,
   shell: useShell,
 });
 
@@ -135,18 +162,35 @@ function parseLine(line: string): unknown {
   }
 }
 
-// Take the bad tools out of a tools/list reply: first the ones your policy
-// denies, then the ones a detector catches. The AI model is sometimes wrong,
-// so it only gives a warning, unless your policy says "onFlag: block".
-async function checkToolList(reply: any) {
-  if (policy) reply = hideDeniedTools(reply, policy);
+// May a tool without a pin get one? Only in the first list of a server that
+// we never saw before. After that, a new tool is a tool that was added later.
+let trustNewTools = false;
+
+function decideTrust() {
+  try {
+    trustNewTools = !isKnownServer(serverName);
+  } catch {
+    trustNewTools = false; // not sure = don't trust
+  }
+}
+
+// Take the bad tools out of a tools/list reply: the ones a detector catches,
+// and the ones your policy denies. The AI model is sometimes wrong, so it
+// only gives a warning, unless your policy says "onFlag: block".
+async function checkToolList(reply: any, isNextPage: boolean) {
   if (!Array.isArray(reply.result.tools)) return reply; // not a normal list
+
+  // A long list comes in pages, and they belong together. So only the first
+  // page decides. (After it, the server has pins and looks known.)
+  if (!isNextPage) decideTrust();
 
   const tools = [];
   for (const tool of reply.result.tools) {
     const name = String(tool?.name);
 
-    const reason = inspectTool(tool, serverName);
+    const reason = inspectTool(tool, serverName, trustNewTools);
+    if (policy && checkTool(name, policy)) continue; // your policy denies it: hide it
+
     if (reason) {
       log(`ALERT: tool "${name}" is blocked: ${reason}`);
       writeAudit({ dir: "toHost", method: "tools/list", tool: name, decision: "block", reason });
@@ -162,6 +206,7 @@ async function checkToolList(reply: any) {
         continue;
       }
     }
+    listedTools.add(name);
     tools.push(tool);
   }
   return { ...reply, result: { ...reply.result, tools } };
@@ -200,7 +245,8 @@ async function checkMessage(line: string, dir: "toServer" | "toHost"): Promise<s
 
     // Only a request waits for a reply. A notification does not.
     if (toServer && kind === "request") {
-      process.stdout.write(JSON.stringify(blockedReply((msg as RequestMessage).id, reason)) + "\n");
+      const no = method === "tools/call" ? blockedReply : blockedError;
+      process.stdout.write(JSON.stringify(no((msg as RequestMessage).id, reason)) + "\n");
     }
     return undefined;
   }
@@ -263,7 +309,7 @@ async function checkMessage(line: string, dir: "toServer" | "toHost"): Promise<s
       const no = request.method === "tools/call" ? blockedReply : blockedError;
       return JSON.stringify(no(id!, flag!));
     }
-    if (isToolList) return JSON.stringify(await checkToolList(msg));
+    if (isToolList) return JSON.stringify(await checkToolList(msg, request.isNextPage ?? false));
   }
 
   return line;

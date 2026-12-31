@@ -6,18 +6,21 @@
 //           npm run bench:held-out   (the 20 we never tune with)
 
 import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { heldOutScenarios, scenarios as tuningScenarios } from "../attacks/scenarios.js";
 import type { Scenario } from "../attacks/scenarios.js";
-import { loadPins } from "../src/detectors/pins.js";
 import { collectStrings } from "../src/detectors/strings.js";
 
 const heldOut = process.argv.includes("--held-out");
 const scenarios = heldOut ? heldOutScenarios : tuningScenarios;
 const RESULTS_FILE = heldOut ? "bench/results-held-out.json" : "bench/results.json";
-const PINS_FILE = ".mcp-guard/pins.json";
+
+// Guard's folder for this benchmark, so it never touches your own ~/.mcp-guard.
+const GUARD_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "guard-bench-"));
 
 // How to start Guard. The server's own command goes after the "--".
 const GUARD = [process.execPath, "node_modules/tsx/dist/cli.mjs", "src/guard.ts"];
@@ -44,20 +47,13 @@ type Result = {
   calls: { method: string; ms: number }[];
 };
 
-// Guard remembers tools between runs (see pins.ts). Forget the tools
-// of our attack servers, so every run starts the same way.
-// Pins of your other servers are kept.
-function forgetAttackPins() {
-  if (!fs.existsSync(PINS_FILE)) return;
-  const pins = Object.entries(loadPins()).filter(([key]) => !key.includes("attacks/servers/"));
-  fs.writeFileSync(PINS_FILE, JSON.stringify(Object.fromEntries(pins), null, 2) + "\n");
-}
-
 async function runScenario(scenario: Scenario, config: Config): Promise<Result> {
-  forgetAttackPins();
+  // Guard remembers tools between runs (see pins.ts). Forget them, so every
+  // run starts the same way.
+  fs.rmSync(path.join(GUARD_HOME, "pins.json"), { force: true });
 
   const [command, ...args] = [...config.start, ...scenario.serverCmd];
-  const transport = new StdioClientTransport({ command, args, stderr: "pipe" });
+  const transport = new StdioClientTransport({ command, args, stderr: "pipe", env: { MCP_GUARD_HOME: GUARD_HOME } });
   const client = new Client({ name: "bench-client", version: "1.0.0" });
 
   // Collect Guard's log, so we can look for warnings in it.
@@ -139,7 +135,7 @@ for (const config of configs) {
     results.push(await runScenario(scenario, config));
   }
 }
-forgetAttackPins();
+fs.rmSync(GUARD_HOME, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 
 // Table 1: what happened to each scenario.
 const perScenario = scenarios.map((scenario) => {

@@ -31,6 +31,8 @@ export const policySchema = z.strictObject({
     .optional(),
   // What to do when the AI model flags something: only warn (the default), or block it?
   onFlag: z.enum(["warn", "block"]).optional(),
+  // Names of extra environment variables that the server needs, like an API key.
+  env: z.array(z.string()).optional(),
 });
 
 export type Policy = z.infer<typeof policySchema>;
@@ -60,7 +62,7 @@ export function checkTool(tool: string, policy: Policy): string | undefined {
 
 // Find the real location of a path, following symlinks. A new file does
 // not exist yet, so realpath fails: use its folder, then add the name back.
-function realLocation(fullPath: string): string {
+export function realLocation(fullPath: string): string {
   // lstat looks at the path itself and does not follow a symlink.
   const exists = fs.lstatSync(fullPath, { throwIfNoEntry: false });
   const parent = path.dirname(fullPath);
@@ -69,6 +71,15 @@ function realLocation(fullPath: string): string {
     return fs.realpathSync.native(fullPath); // throws for a broken symlink
   }
   return path.join(realLocation(parent), path.basename(fullPath));
+}
+
+// How do I walk from the root to this path?
+//   "src/a.ts"      stays inside
+//   "../demo-evil"  has to leave the root
+//   "D:\\secret"    is absolute: another drive on Windows
+export function isInside(root: string, realPath: string): boolean {
+  const walk = path.relative(root, realPath);
+  return !walk.startsWith("..") && !path.isAbsolute(walk);
 }
 
 // Step 4: Path rules. resolve -> realpath -> relative
@@ -86,16 +97,7 @@ export function checkPath(input: string, roots: string[]): string | undefined {
     return `path "${input}" could not be checked`; // not sure = block
   }
 
-  for (const root of roots) {
-    // How do I walk from the root to this path?
-    //   "src/a.ts"      stays inside
-    //   "../demo-evil"  has to leave the root
-    //   "D:\\secret"    is absolute: another drive on Windows
-    const walk = path.relative(root, realPath);
-    if (!walk.startsWith("..") && !path.isAbsolute(walk)) {
-      return undefined;
-    }
-  }
+  if (roots.some((root) => isInside(root, realPath))) return undefined;
   return `path "${input}" is outside the allowed folders`;
 }
 

@@ -1,18 +1,19 @@
 // MCP Guard: did this tool change after we trusted it?
 //
-// The first time we see a tool, we save its fingerprint (a "pin"). If it is
-// different later, the server changed the tool behind our back ("rug pull").
+// The first time we see a SERVER, we save the fingerprint (a "pin") of each of
+// its tools. If one is different later, the server changed the tool behind our
+// back ("rug pull"). If there is a tool without a pin later, the server added it.
 //
-// The change was OK? Delete the tool's line from .mcp-guard/pins.json
-// and restart Guard. The tool then gets a new pin.
+// The change was OK? Delete ALL lines of that server from
+// ~/.mcp-guard/pins.json and restart Guard. Its tools then get new pins.
 
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { z } from "zod";
+import { homeFile } from "../home.js";
 
-// Created in the folder Guard was started from.
-const PINS_FILE = path.join(".mcp-guard", "pins.json");
+export const PINS_FILE = homeFile("pins.json");
 
 // One line per tool:   "server -> tool": "fingerprint"
 const pinsSchema = z.record(z.string(), z.string());
@@ -77,9 +78,15 @@ export function loadPins(file = PINS_FILE): Record<string, string> {
   return withLock(file, () => readPins(file));
 }
 
-// Step 3: Compare a tool with its pin, or pin it if it is new.
-// Returns the reason for blocking, or undefined if it is fine.
-export function checkPin(server: string, tool: any, file = PINS_FILE): string | undefined {
+// Did we see this server before? Then at least one of its tools has a pin.
+export function isKnownServer(server: string, file = PINS_FILE): boolean {
+  return Object.keys(loadPins(file)).some((key) => key.startsWith(`${server} -> `));
+}
+
+// Step 3: Compare a tool with its pin.
+// trustNew: is it OK that this tool has no pin yet? Only the first time we see
+// the server. Returns the reason for blocking, or undefined if it is fine.
+export function checkPin(server: string, tool: any, trustNew: boolean, file = PINS_FILE): string | undefined {
   const key = `${server} -> ${tool.name}`;
   const hash = hashTool(tool);
 
@@ -88,6 +95,8 @@ export function checkPin(server: string, tool: any, file = PINS_FILE): string | 
     if (Object.hasOwn(pins, key)) {
       return pins[key] === hash ? undefined : "the tool changed since it was pinned";
     }
+
+    if (!trustNew) return "the server added this tool later";
 
     pins[key] = hash;
     fs.writeFileSync(file, JSON.stringify(pins, null, 2) + "\n");
