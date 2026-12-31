@@ -9,20 +9,23 @@
 tools:
   allow: [echo, read_file, write_file, list_directory]
   deny: [write_file] # on both lists, so it is blocked
+  # ask: [read_file] # Guard asks you before every call of these tools
 
 # Which folders may be touched?
 #   - roots: the allowed folders. "." is the folder Guard was started from.
-#   - args:  the names of the tool arguments that hold a path.
-#            Guard only checks arguments named here!
+#   - args:   the names of inputs that always hold a path. Guard also finds
+#             other paths by itself, under any name and however deep they are.
+#   - ignore: inputs that never hold a path, for when Guard is wrong about one.
 paths:
   roots: ["."]
   args: [path, paths, source, destination]
+  # ignore: [route]
 
 # What if the AI model flags something?
 #   warn:  only write a warning (the default)
 #   block: do not pass it along. Safer, but it is sometimes wrong.
 onFlag: warn
 
-# Which of your environment variables does the server need, like an API key?
-# It gets only these, and the few that every program needs (like PATH).
-# env: [GITHUB_PERSONAL_ACCESS_TOKEN]
+# Which of your environment variables do your servers need? They get only these,
+# the few that every program needs (like PATH), and the ones in their own settings.
+# env: [HTTPS_PROXY]

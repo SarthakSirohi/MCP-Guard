@@ -324,9 +324,9 @@ We compared Guard with other guards on npm, and tested what they block and we di
 
 | Problem | Fix | Where |
 |---|---|---|
-| A tool that the server added later got a pin and was trusted. A tool that was never in the list could be called too | New tools get a pin only in the first list of a new server. Only tools from the list can be called | `checkPin` in `src/detectors/pins.ts`, `decideTrust` in `src/guard.ts` |
+| A tool that the server added later got a pin and was trusted. A tool that was never in the list could be called too | New tools get a pin only in the first list of a new server. Only tools from the list can be called | `checkPins` in `src/detectors/pins.ts` |
 | Pins, policy and log were in the project. The AI could change them with a tool that writes files | They are in `~/.mcp-guard`, and requests that lead there are blocked | `src/home.ts` |
-| The server got all environment variables, also your keys | It gets the 12 that the MCP SDK calls safe (6 on Mac and Linux), and the ones named under `env` in the policy | `serverEnv` in `src/guard.ts` |
+| The server got all environment variables, also your keys | It gets the 12 that the MCP SDK calls safe (6 on Mac and Linux), and the ones named under `env` in the policy | `serverEnvironment` in `src/server-process.ts` |
 
 ### Good to know
 
@@ -335,5 +335,29 @@ We compared Guard with other guards on npm, and tested what they block and we di
 - The first list can come in pages. Only a request for the first page can start the trust, so a server can't add a tool on a later page the next time.
 - A tool on your deny list gets a pin too. Otherwise it would look new when you take it off the list.
 - A pin has the project folder in its name, because `node server.js` is a different server in each project.
-- To accept a changed or added tool, delete all lines of that server in `pins.json`. If you delete only one line, that tool looks like it was added later.
+- To accept a changed or added tool, use `approve` (see Day 16).
 - The benchmark uses its own temporary folder, so it does not add lines to your log anymore.
+
+## Day 16: Secrets, paths, approve, and "ask me first"
+
+| What | How | Where |
+|---|---|---|
+| More kinds of secrets | 7 new ones: GitLab, npm, Slack (2), Google, Stripe, and passwords in database addresses | `src/detectors/secrets.ts` |
+| Secrets in answers | Guard replaces them in everything the server sends | `hideSecrets` in `src/detectors/secrets.ts` |
+| Paths under any name, however deep | It looks at the value too, not only at the name. `resources/read` is checked as well | `findPaths` in `src/policy.ts` |
+| `init` and `undo` | They change the settings of your AI apps. The old command stays behind the `--`, so undo needs no memory | `src/init.ts` |
+| `approve` | Every blocked or flagged tool goes on a waiting list. An approval is for one exact text | `src/approve.ts` |
+| "Ask me first" | Guard sends the question to the app itself, with `elicitation/create` | `src/ask.ts` |
+
+Most of this comes from MCP-guard Production, our version for other people. `ask` and hiding secrets are new.
+
+### Fixed
+
+- **Two Guards that started together could block each other's tools.** On Day 15, the tools got their pins one by one. A second Guard for the same server could see half of them, and block the rest as "added later". In a test with 60 tools, it sometimes showed only 1 of them. Now a whole list is done in one go (`checkPins`).
+- `pnpm`, `yarn` and other `.cmd` programs start on Windows now, and the server really stops at the end (`src/server-process.ts`).
+
+### Good to know
+
+- **A hidden secret must not be written back.** The AI could read a file, get it without its key, and save it like that. Then the key is gone. So Guard blocks calls that have the hidden text in them.
+- Your answer to a question comes in through the same loop as all other messages. So Guard must not stop and wait for it there, or it would wait forever.
+- Two held-out cases are retired, because Guard now knows their secrets: `held-out-harmless-key` and `held-out-database-password`. The two new ones come from Production.

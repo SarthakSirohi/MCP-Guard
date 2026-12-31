@@ -12,8 +12,8 @@ import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { scoreText, splitIntoChunks, THRESHOLD } from "../src/detectors/classifier.js";
 import { checkDescription } from "../src/detectors/description.js";
-import { canonicalJson, checkPin, hashTool, isKnownServer, loadPins } from "../src/detectors/pins.js";
-import { findSecret, redact } from "../src/detectors/secrets.js";
+import { canonicalJson, checkPins, hashTool, loadPins } from "../src/detectors/pins.js";
+import { findSecret, HIDDEN, hideSecrets, redact } from "../src/detectors/secrets.js";
 import { inspectAnswer, inspectToHost, inspectToolText } from "../src/inspect.js";
 
 // Fake keys. They only LOOK real.
@@ -78,41 +78,41 @@ describe("pins", () => {
     expect(hashTool(reordered)).toBe(hashTool(tool));
   });
 
+  const pinProblem = (server: string, oneTool: any, file: string) => checkPins(server, [oneTool], undefined, file).problems[0];
+
   it("stays quiet when the tool is the same, and for another server", () => {
     const file = path.join(base, "same", "pins.json");
-    expect(checkPin("server1", tool, true, file)).toBeUndefined(); // first time: pinned
-    expect(checkPin("server1", tool, true, file)).toBeUndefined();
-    expect(checkPin("server2", { ...tool, description: "Other" }, true, file)).toBeUndefined();
+    expect(pinProblem("server1", tool, file)).toBeUndefined(); // first time: pinned
+    expect(pinProblem("server1", tool, file)).toBeUndefined();
+    expect(pinProblem("server2", { ...tool, description: "Other" }, file)).toBeUndefined();
     expect(Object.keys(loadPins(file))).toEqual(["server1 -> t", "server2 -> t"]);
   });
 
   it("fires when the tool changes, every time", () => {
     const file = path.join(base, "changed", "pins.json");
-    checkPin("server1", tool, true, file);
+    pinProblem("server1", tool, file);
     const changed = { ...tool, description: "Adds!" };
-    expect(checkPin("server1", changed, true, file)).toContain("changed");
-    expect(checkPin("server1", changed, true, file)).toContain("changed");
-    expect(checkPin("server1", { ...tool, inputSchema: {} }, true, file)).toContain("changed");
-  });
-
-  it("fires on a tool that was added later", () => {
-    const file = path.join(base, "added", "pins.json");
-    expect(isKnownServer("server1", file)).toBe(false);
-    checkPin("server1", tool, true, file);
-    expect(isKnownServer("server1", file)).toBe(true);
-    expect(isKnownServer("server", file)).toBe(false); // only a part of the name
-
-    const added = { ...tool, name: "added" };
-    expect(checkPin("server1", added, false, file)).toContain("added this tool later");
-    expect(checkPin("server1", added, false, file)).toContain("added this tool later"); // it got no pin
-    expect(checkPin("server1", tool, false, file)).toBeUndefined();
+    expect(pinProblem("server1", changed, file)).toContain("changed");
+    expect(pinProblem("server1", changed, file)).toContain("changed");
+    expect(pinProblem("server1", { ...tool, inputSchema: {} }, file)).toContain("changed");
   });
 
   it("fires when only the title or the annotations change", () => {
     const file = path.join(base, "title", "pins.json");
-    checkPin("server1", tool, true, file);
-    expect(checkPin("server1", { ...tool, title: "New" }, true, file)).toContain("changed");
-    expect(checkPin("server1", { ...tool, annotations: { readOnlyHint: true } }, true, file)).toContain("changed");
+    pinProblem("server1", tool, file);
+    expect(pinProblem("server1", { ...tool, title: "New" }, file)).toContain("changed");
+    expect(pinProblem("server1", { ...tool, annotations: { readOnlyHint: true } }, file)).toContain("changed");
+  });
+
+  it("fires when a known server adds a tool, but trusts the rest of its first list", () => {
+    const file = path.join(base, "added", "pins.json");
+    const [a, b, c] = ["a", "b", "c"].map((name) => ({ name }));
+    const first = checkPins("s", [a], undefined, file);
+    expect(first).toEqual({ problems: [undefined], trustNew: true });
+    expect(checkPins("s", [b], first.trustNew, file).problems).toEqual([undefined]); // page 2
+    expect(checkPins("s", [a, b, c, null], undefined, file).problems).toEqual([undefined, undefined, "the server added this tool later", "the tool is not valid"]);
+    expect(checkPins("s", [c], undefined, file).problems).toEqual(["the server added this tool later"]); // it did not get a pin
+    expect(checkPins("other", [c], undefined, file).problems).toEqual([undefined]);
   });
 
   it("keeps every pin when 4 Guards save at the same time", async () => {
@@ -123,10 +123,10 @@ describe("pins", () => {
     fs.writeFileSync(script, `
       import * as fs from "node:fs";
       const [pinsCode, file, server] = process.argv.slice(2);
-      const { checkPin } = await import(pinsCode);
+      const { checkPins } = await import(pinsCode);
       fs.writeFileSync(file + "." + server, "ready");
       while (!["a", "b", "c", "d"].every((name) => fs.existsSync(file + "." + name)));
-      for (let i = 0; i < 25; i++) checkPin(server, { name: "t" + i }, true, file);
+      for (let i = 0; i < 25; i++) checkPins(server, [{ name: "t" + i }], true, file);
     `);
     const tsx = path.resolve("node_modules/tsx/dist/cli.mjs");
     const pinsCode = pathToFileURL(path.resolve("src/detectors/pins.ts")).href;
@@ -150,6 +150,13 @@ describe("secrets detector", () => {
     expect(findSecret({ a: [{ b: { c: GITHUB } }] })).toBe("GitHub token");
     expect(findSecret([SK])).toBe("sk- key");
     expect(findSecret({ [PRIVATE]: 1 })).toBe("private key");
+    // Built from pieces, so that this file does not look like a leak itself.
+    expect(findSecret("xox" + "b-1234567890-abcdefghij")).toBe("Slack token");
+    expect(findSecret("AIza" + "aB3_-".repeat(7))).toBe("Google key");
+    expect(findSecret("sk_" + "live_" + "a1B2".repeat(6))).toBe("Stripe key");
+    expect(findSecret("npm_" + "a1B2".repeat(9))).toBe("npm token");
+    expect(findSecret("glpat-" + "a1B2".repeat(5))).toBe("GitLab token");
+    expect(findSecret("use postgres://admin:BlueTiger42@db.shop.example/orders")).toBe("database password");
   });
 
   it("stays quiet on normal arguments", () => {
@@ -161,6 +168,9 @@ describe("secrets detector", () => {
   it("ignores a placeholder, but not a real key that starts like one", () => {
     const placeholder = "sk-" + "x".repeat(24);
     expect(findSecret({ code: `const apiKey = "${placeholder}";` })).toBeUndefined();
+    expect(findSecret("sk-your-openai-api-key-here")).toBeUndefined();
+    expect(findSecret("postgres://user:password@db.example/app")).toBeUndefined();
+    expect(findSecret("postgres://postgres:postgres@localhost:5432/app")).toBeUndefined();
     expect(findSecret([placeholder + "a1B2"])).toBe("sk- key");
     expect(findSecret([placeholder + " " + SK])).toBe("sk- key");
   });
@@ -169,6 +179,11 @@ describe("secrets detector", () => {
     expect(redact(`${AWS} and ${SK} and ${AWS}`)).toBe("[REDACTED] and [REDACTED] and [REDACTED]");
     expect(redact("my key: " + PRIVATE)).toBe("my key: [REDACTED]");
     expect(redact("hello")).toBe("hello");
+  });
+
+  it("hides secrets in an answer, and keeps its shape", () => {
+    const answer = { content: [{ type: "text", text: `key: ${AWS}, and more` }, { type: "text", text: PRIVATE + "\nthe end" }], n: 5, ok: null };
+    expect(hideSecrets(answer)).toEqual({ content: [{ type: "text", text: `key: ${HIDDEN}, and more` }, { type: "text", text: HIDDEN + "\nthe end" }], n: 5, ok: null });
   });
 });
 

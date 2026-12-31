@@ -7,17 +7,17 @@
 //   inspectAnswer    the text in everything else the server sends (the AI model)
 
 import { scoreText, THRESHOLD } from "./detectors/classifier.js";
+import { isApproved } from "./approve.js";
 import { checkDescription } from "./detectors/description.js";
-import { checkPin } from "./detectors/pins.js";
-import { findSecret } from "./detectors/secrets.js";
+import { findSecret, HIDDEN } from "./detectors/secrets.js";
 import { collectStrings } from "./detectors/strings.js";
 import { touchesOwnFiles } from "./home.js";
 import { classify } from "./messages.js";
-import { checkCall } from "./policy.js";
+import { checkCall, checkResource } from "./policy.js";
 import type { Policy } from "./policy.js";
 
 export type InspectResult = {
-  action: "forward" | "block";
+  action: "forward" | "block" | "ask"; // ask = only after the user says yes
   reason?: string; // why it was blocked
 };
 
@@ -36,6 +36,11 @@ export function inspectToServer(msg: unknown, policy?: Policy): InspectResult {
   if (classify(msg) === "invalid") return NOT_VALID;
 
   const { method, params } = msg as { method?: string; params?: { name?: unknown } };
+  if (policy && (method === "resources/read" || method === "resources/subscribe")) {
+    const problem = checkResource(params, policy);
+    if (problem) return { action: "block", reason: problem };
+  }
+
   if (method === "tools/call") {
     // 1. Your rules
     const problem = policy && checkCall(params, policy);
@@ -53,12 +58,20 @@ export function inspectToServer(msg: unknown, policy?: Policy): InspectResult {
     // 4. Is there a secret in the arguments?
     const secret = findSecret(params);
     if (secret) return { action: "block", reason: `secret found in the tool call: ${secret}` };
+
+    // 5. Guard hid a secret in an answer, and the AI sends that text back.
+    if (collectStrings(params).some((text) => text.includes(HIDDEN))) {
+      return { action: "block", reason: "Guard hid a secret in this text. Writing it back would delete the real secret" };
+    }
   }
 
   // Any request, not only a tool call: "resources/read" can read a file too.
   if (method !== undefined && collectStrings(params).some(touchesOwnFiles)) {
     return { action: "block", reason: "the request leads to Guard's own files" };
   }
+
+  // Everything is fine, but you want to decide about this tool yourself.
+  if (method === "tools/call" && policy?.tools?.ask?.includes(String(params?.name))) return { action: "ask" };
 
   return { action: "forward" };
 }
@@ -77,22 +90,21 @@ export function inspectToHost(msg: unknown, expected: boolean): InspectResult {
   return { action: "forward" };
 }
 
-// One tool from a tools/list reply. trustNew: see checkPin.
+// One tool from a tools/list reply. "pinProblem" is what checkPins said about it.
 // Returns the reason for blocking, or undefined if it is fine.
-export function inspectTool(tool: any, server: string, trustNew: boolean): string | undefined {
+export function inspectTool(tool: any, server: string, pinProblem?: string): string | undefined {
   const name = String(tool?.name);
+  let reason = blockedTools.get(name);
 
-  // Always check the pin, also for a tool that is blocked anyway. Without
-  // a pin, it would look like a tool that the server added later.
-  let pinProblem: string | undefined;
   try {
-    pinProblem = checkPin(server, tool, trustNew);
+    // You looked at exactly this tool, and said that it is fine.
+    if (!reason && isApproved(server, tool)) return undefined;
+    reason ??= checkDescription(tool) ?? pinProblem;
   } catch (error) {
-    // We could not read or save the pin. Not sure = block.
-    pinProblem = "the pin could not be checked: " + (error as Error).message;
+    // We could not read your approvals. Not sure = block.
+    reason = "the tool could not be checked: " + (error as Error).message;
   }
 
-  const reason = blockedTools.get(name) ?? checkDescription(tool) ?? pinProblem;
   if (reason) blockedTools.set(name, reason);
   return reason;
 }

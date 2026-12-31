@@ -1,19 +1,18 @@
 // MCP Guard: did this tool change after we trusted it?
 //
-// The first time we see a SERVER, we save the fingerprint (a "pin") of each of
-// its tools. If one is different later, the server changed the tool behind our
-// back ("rug pull"). If there is a tool without a pin later, the server added it.
+// The first time we see a tool, we save its fingerprint (a "pin"). If it is
+// different later, the server changed the tool behind our back ("rug pull").
+// A tool that the server adds later is not trusted either.
 //
-// The change was OK? Delete ALL lines of that server from
-// ~/.mcp-guard/pins.json and restart Guard. Its tools then get new pins.
+// The change was OK? Run "mcp-guard approve <tool>" (see approve.ts).
 
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { z } from "zod";
-import { homeFile } from "../home.js";
+import { homeFile, writeWhole } from "../home.js";
 
-export const PINS_FILE = homeFile("pins.json");
+export const pinsFile = () => homeFile("pins.json");
 
 // One line per tool:   "server -> tool": "fingerprint"
 const pinsSchema = z.record(z.string(), z.string());
@@ -39,7 +38,7 @@ export function hashTool(tool: any): string {
 // Several Guards can share one pins file. If two change it at the same moment,
 // one of them loses its pin. So each Guard first makes a "lock" folder: only
 // one can succeed, and the others wait until it is gone.
-function withLock<T>(file: string, work: () => T): T {
+export function withLock<T>(file: string, work: () => T): T {
   const lock = file + ".lock";
   fs.mkdirSync(path.dirname(file), { recursive: true });
 
@@ -67,39 +66,48 @@ function withLock<T>(file: string, work: () => T): T {
   }
 }
 
-function readPins(file: string): Record<string, string> {
+export function readPins(file: string): Record<string, string> {
   if (!fs.existsSync(file)) return {};
   return pinsSchema.parse(JSON.parse(fs.readFileSync(file, "utf8")));
 }
 
 // Read the saved pins. Throws an error if the file is broken.
-export function loadPins(file = PINS_FILE): Record<string, string> {
+export function loadPins(file = pinsFile()): Record<string, string> {
   if (!fs.existsSync(file)) return {};
   return withLock(file, () => readPins(file));
 }
 
-// Did we see this server before? Then at least one of its tools has a pin.
-export function isKnownServer(server: string, file = PINS_FILE): boolean {
-  return Object.keys(loadPins(file)).some((key) => key.startsWith(`${server} -> `));
-}
+export const pinKey = (server: string, tool: any) => `${server} -> ${tool?.name}`;
 
-// Step 3: Compare a tool with its pin.
-// trustNew: is it OK that this tool has no pin yet? Only the first time we see
-// the server. Returns the reason for blocking, or undefined if it is fine.
-export function checkPin(server: string, tool: any, trustNew: boolean, file = PINS_FILE): string | undefined {
-  const key = `${server} -> ${tool.name}`;
-  const hash = hashTool(tool);
-
+// Step 3: Compare all the tools of one list with their pins.
+// Returns for each tool the reason for blocking, or undefined if it is fine.
+//
+// "trustNew" says what to do with a tool that has no pin: pin it, or block it?
+// Leave it out, and the answer is yes only if this server has no pins at all,
+// so if we see it for the first time.
+//
+// The whole list is done under one lock. Otherwise a second Guard for the same
+// server could see half of our pins, and think that the other half is new.
+export function checkPins(server: string, tools: any[], trustNew?: boolean, file = pinsFile()) {
   return withLock(file, () => {
     const pins = readPins(file);
-    if (Object.hasOwn(pins, key)) {
-      return pins[key] === hash ? undefined : "the tool changed since it was pinned";
-    }
+    const trust = trustNew ?? !Object.keys(pins).some((key) => key.startsWith(`${server} -> `));
+    let added = false;
 
-    if (!trustNew) return "the server added this tool later";
+    const problems = tools.map((tool): string | undefined => {
+      if (typeof tool !== "object" || tool === null) return "the tool is not valid";
+      const key = pinKey(server, tool);
+      const hash = hashTool(tool);
+      if (Object.hasOwn(pins, key)) {
+        return pins[key] === hash ? undefined : "the tool changed since it was pinned";
+      }
+      if (!trust) return "the server added this tool later";
+      pins[key] = hash;
+      added = true;
+      return undefined;
+    });
 
-    pins[key] = hash;
-    fs.writeFileSync(file, JSON.stringify(pins, null, 2) + "\n");
-    return undefined;
+    if (added) writeWhole(file, JSON.stringify(pins, null, 2) + "\n");
+    return { problems, trustNew: trust };
   });
 }

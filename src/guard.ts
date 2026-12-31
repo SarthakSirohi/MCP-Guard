@@ -8,18 +8,18 @@
 // it along, blocks it, or flags it (a warning, but still passed along).
 //
 // How to start it:
-//   mcp-guard [--policy file] [--no-classifier] -- <command> <args...>
+//   mcp-guard [--policy file] [--no-classifier] [--env=NAME,NAME] -- <command> <args...>
 //
 // Run it:   npm run inspect:guard
 
-import { spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as readline from "node:readline";
-import { getDefaultEnvironment } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { addWaiting, isApproved, readWaiting, removeWaiting } from "./approve.js";
+import { askUser, canAsk, readAbilities, takeAnswer } from "./ask.js";
 import { setAuditServer, writeAudit } from "./audit.js";
 import { loadClassifier } from "./detectors/classifier.js";
-import { isKnownServer, loadPins, PINS_FILE } from "./detectors/pins.js";
-import { redact } from "./detectors/secrets.js";
+import { checkPins, loadPins, pinKey, pinsFile } from "./detectors/pins.js";
+import { findSecret, hideSecrets, redact } from "./detectors/secrets.js";
 import { homeFile, homeFolder, makeHomeFolder, protectFile } from "./home.js";
 import { blockedTools, listedTools, inspectAnswer, inspectToHost, inspectToolText, inspectToServer, inspectTool } from "./inspect.js";
 import { classify } from "./messages.js";
@@ -28,6 +28,7 @@ import type { PendingRequest, RequestId, RequestMessage } from "./pending.js";
 import { checkTool, loadPolicy } from "./policy.js";
 import type { Policy } from "./policy.js";
 import { blockedError, blockedReply } from "./reply.js";
+import { killServer, serverEnvironment, startServer } from "./server-process.js";
 
 // console.error writes to STDERR, so it never mixes with the
 // protocol messages on STDOUT. Never use console.log in this file!
@@ -42,13 +43,13 @@ const allArgs = process.argv.slice(2); // skip "node" and "guard.ts"
 const dashIndex = allArgs.indexOf("--"); // -1 means "not found"
 
 if (dashIndex === -1 || dashIndex === allArgs.length - 1) {
-  log("Usage: mcp-guard [--policy file] [--no-classifier] -- <command> <args...>");
+  log("Usage: mcp-guard [--policy file] [--no-classifier] [--env=NAME,NAME] -- <command> <args...>");
   process.exit(1);
 }
 
 const guardArgs = allArgs.slice(0, dashIndex);
-let command = allArgs[dashIndex + 1];
-let commandArgs = allArgs.slice(dashIndex + 2);
+const command = allArgs[dashIndex + 1];
+const commandArgs = allArgs.slice(dashIndex + 2);
 
 // The name we use for this server in the pins file: how it is started, and in
 // which folder, because "node server.js" is a different server in each project.
@@ -93,7 +94,7 @@ const blockFlagged = policy?.onFlag === "block";
 try {
   loadPins();
 } catch (error) {
-  log(`could not read ${PINS_FILE}: ${(error as Error).message}`);
+  log(`could not read ${pinsFile()}: ${(error as Error).message}`);
   process.exit(1);
 }
 
@@ -114,44 +115,22 @@ if (useClassifier) {
   log("the classifier is off");
 }
 
-// Step 2: The Windows problem.
-// On Windows, "npx" is really a script called "npx.cmd". Node can
-// only start .cmd files through a shell, so we turn the shell on.
-// A shell splits text at spaces, so we put quotes around each argument.
-// (Plain "npx" must stay unquoted, or Windows looks in the wrong folder.)
-const isWindows = process.platform === "win32";
-const isScript = command === "npx" || command === "npm" || command.endsWith(".cmd");
-const useShell = isWindows && isScript;
-
-if (useShell) {
-  if (command.includes(" ")) {
-    command = '"' + command + '"';
-  }
-  commandArgs = commandArgs.map((arg) => '"' + arg + '"');
-}
-
-// The server does not get all your environment variables, because there can be
-// keys in them. It gets the few that every program needs (like PATH), and the
-// ones that your policy names.
-const serverEnv = getDefaultEnvironment();
-for (const name of policy?.env ?? []) {
-  const value = process.env[name];
-  if (value === undefined) log(`your policy passes ${name} to the server, but it is not set`);
-  else serverEnv[name] = value;
+// Step 2: Start the real server as our child process.
+// It does not get all your environment variables, because there can be keys in
+// them. It gets the few that every program needs (like PATH), the ones in its
+// own settings ("init" writes their names after --env=), and the ones in your policy.
+const envOption = guardArgs.find((arg) => arg.startsWith("--env="));
+const envNames = [...(envOption?.slice("--env=".length).split(",").filter(Boolean) ?? []), ...(policy?.env ?? [])];
+const serverEnv = serverEnvironment(envNames);
+for (const name of envNames) {
+  if (process.env[name] === undefined) log(`the server may have ${name}, but it is not set`);
 }
 log("the server gets these environment variables: " + Object.keys(serverEnv).join(", "));
 
-// Step 3: Start the real server as our child process.
-// stdio is a list of three: [stdin, stdout, stderr]
-//   "pipe"    = give Guard a pipe, so we can write to it / read from it
-//   "inherit" = share Guard's own stderr, so the server's logs still show
 log("starting: " + command + " " + commandArgs.join(" "));
-
-const child = spawn(command, commandArgs, {
-  stdio: ["pipe", "pipe", "inherit"],
-  env: serverEnv,
-  shell: useShell,
-});
+const child = startServer(command, commandArgs, serverEnv);
+const sendToHost = (msg: object) => process.stdout.write(JSON.stringify(msg) + "\n");
+const sendToServer = (line: string) => child.stdin!.write(line + "\n");
 
 // Turn a line of text into an object, or undefined if it is not valid JSON.
 function parseLine(line: string): unknown {
@@ -162,62 +141,100 @@ function parseLine(line: string): unknown {
   }
 }
 
-// May a tool without a pin get one? Only in the first list of a server that
-// we never saw before. After that, a new tool is a tool that was added later.
+// Compare a list of tools with the pins. A long list comes in pages, and they
+// belong together. So only the first page decides if new tools are trusted.
+// (After it, the server has pins, and the next page would look "added later".)
 let trustNewTools = false;
 
-function decideTrust() {
+function comparePins(tools: any[], isNextPage: boolean): (string | undefined)[] {
   try {
-    trustNewTools = !isKnownServer(serverName);
-  } catch {
-    trustNewTools = false; // not sure = don't trust
+    const { problems, trustNew } = checkPins(serverName, tools, isNextPage ? trustNewTools : undefined);
+    trustNewTools = trustNew;
+    return problems;
+  } catch (error) {
+    // We could not read or save the pins. Not sure = block.
+    trustNewTools = false;
+    return tools.map(() => "the pin could not be checked: " + (error as Error).message);
   }
 }
 
-// Take the bad tools out of a tools/list reply: the ones a detector catches,
-// and the ones your policy denies. The AI model is sometimes wrong, so it
+// Take the bad tools out of a tools/list reply: the ones your policy denies,
+// and the ones a detector catches. The AI model is sometimes wrong, so it
 // only gives a warning, unless your policy says "onFlag: block".
 async function checkToolList(reply: any, isNextPage: boolean) {
   if (!Array.isArray(reply.result.tools)) return reply; // not a normal list
 
-  // A long list comes in pages, and they belong together. So only the first
-  // page decides. (After it, the server has pins and looks known.)
-  if (!isNextPage) decideTrust();
-
+  const pinProblems = comparePins(reply.result.tools, isNextPage);
+  const waiting = readWaiting();
+  const fineNow: string[] = []; // on the waiting list, but nothing is wrong anymore
   const tools = [];
-  for (const tool of reply.result.tools) {
+  for (const [index, tool] of reply.result.tools.entries()) {
     const name = String(tool?.name);
+    const report = (decision: "block" | "flag", reason: string) => {
+      log(`ALERT: ${decision === "block" ? `tool "${name}" is blocked` : `the text of tool "${name}" is flagged`}: ${reason}. If you trust it, run this in the MCP-guard folder: node bin.js approve ${name}`);
+      writeAudit({ dir: "toHost", method: "tools/list", tool: name, decision, reason });
+      addWaiting(serverName, tool, reason, decision === "block");
+    };
 
-    const reason = inspectTool(tool, serverName, trustNewTools);
-    if (policy && checkTool(name, policy)) continue; // your policy denies it: hide it
+    // Your policy denies it: hide it. It has a pin now, so it does not look
+    // "added later" when you change your policy.
+    if (policy && checkTool(name, policy)) continue;
 
+    const reason = inspectTool(tool, serverName, pinProblems[index]);
     if (reason) {
-      log(`ALERT: tool "${name}" is blocked: ${reason}`);
-      writeAudit({ dir: "toHost", method: "tools/list", tool: name, decision: "block", reason });
+      report("block", reason);
       continue;
     }
 
-    const flag = useClassifier ? await inspectToolText(tool) : undefined;
-    if (flag) {
-      log(`ALERT: the text of tool "${name}" is flagged: ${flag}`);
-      writeAudit({ dir: "toHost", method: "tools/list", tool: name, decision: blockFlagged ? "block" : "flag", reason: flag });
-      if (blockFlagged) {
-        blockedTools.set(name, flag); // so calling it is blocked too
-        continue;
-      }
+    const flag = useClassifier && !isApproved(serverName, tool) ? await inspectToolText(tool) : undefined;
+    if (flag) report(blockFlagged ? "block" : "flag", flag);
+    else if (useClassifier && Object.hasOwn(waiting, pinKey(serverName, tool))) fineNow.push(pinKey(serverName, tool));
+    if (flag && blockFlagged) {
+      blockedTools.set(name, flag); // so calling it is blocked too
+      continue;
     }
-    listedTools.add(name);
     tools.push(tool);
   }
+  removeWaiting(fineNow);
+  // Only now: before this, they were not checked. (The bad ones are in blockedTools.)
+  for (const tool of reply.result.tools) listedTools.add(String(tool?.name));
   return { ...reply, result: { ...reply.result, tools } };
+}
+
+// "Ask me first". Nobody waits for this function: your answer comes in through
+// the same loop as all the other messages, so the loop must go on.
+async function askFirst(line: string, msg: RequestMessage) {
+  const tool = String(msg.params?.name);
+  const answer = canAsk() ? await askUser(msg.id, tool, msg.params?.arguments, serverName, sendToHost) : "can't ask";
+  if (answer === "yes") {
+    // Check it again: the tool can be blocked by now.
+    const checked = await checkMessage(line, "toServer", true);
+    if (checked !== undefined) sendToServer(checked);
+    return;
+  }
+
+  const reason = {
+    no: "the user did not allow this tool call",
+    cancelled: "the app cancelled the call before the user answered",
+    "can't ask": 'your policy says to ask you first, but this AI app can\'t show the question. To use this tool, take it out of "ask"',
+  }[answer];
+  log(`tool "${tool}" was not called: ${reason}`);
+  writeAudit({ id: msg.id, dir: "toServer", method: msg.method, tool, decision: "block", reason });
+  if (answer !== "cancelled") sendToHost(blockedReply(msg.id, reason)); // nobody waits for a cancelled call
 }
 
 // Check one message and record it. Returns the line to pass along, or
 // undefined if it was blocked. Async, because the classifier takes time.
-async function checkMessage(line: string, dir: "toServer" | "toHost"): Promise<string | undefined> {
+// "allowed" means: you said yes to this tool call.
+async function checkMessage(line: string, dir: "toServer" | "toHost", allowed = false): Promise<string | undefined> {
   const msg = parseLine(line);
   const kind = classify(msg);
   const toServer = dir === "toServer";
+
+  if (toServer) {
+    if (takeAnswer(msg)) return undefined; // your answer to Guard's own question
+    if ((msg as any)?.method === "initialize") readAbilities((msg as any).params);
+  }
 
   // A reply going to the host answers a request the host sent.
   let request: PendingRequest | undefined;
@@ -229,6 +246,14 @@ async function checkMessage(line: string, dir: "toServer" | "toHost"): Promise<s
   const result = toServer
     ? inspectToServer(msg, policy)
     : inspectToHost(msg, request !== undefined);
+
+  if (result.action === "ask" && !allowed) {
+    if (kind === "request") {
+      askFirst(line, msg as RequestMessage).catch((error) => log("could not ask you: " + error.message));
+      return undefined;
+    }
+    result.action = "block"; // a call without an id: nobody could get the answer
+  }
 
   // Blocked: record it, say "no" to the host, and don't pass it along.
   if (result.action === "block") {
@@ -246,7 +271,7 @@ async function checkMessage(line: string, dir: "toServer" | "toHost"): Promise<s
     // Only a request waits for a reply. A notification does not.
     if (toServer && kind === "request") {
       const no = method === "tools/call" ? blockedReply : blockedError;
-      process.stdout.write(JSON.stringify(no((msg as RequestMessage).id, reason)) + "\n");
+      sendToHost(no((msg as RequestMessage).id, reason));
     }
     return undefined;
   }
@@ -264,13 +289,23 @@ async function checkMessage(line: string, dir: "toServer" | "toHost"): Promise<s
     if (flag) log(`ALERT: the ${what} is flagged: ${flag}`);
   }
   const blocked = flag !== undefined && blockFlagged;
+
+  // Take the secrets out of everything the server sends, so the AI can't
+  // repeat them. (The id must stay the same, or the host can't match it.)
+  const secret = toServer ? undefined : findSecret(msg);
+  const hide = (reply: any) => JSON.stringify({ ...(hideSecrets(reply) as object), ...(id !== undefined && { id }) });
+  if (secret) {
+    flag = [flag, `it contained a secret (${secret}), which Guard hid`].filter(Boolean).join(", and ");
+    log(`ALERT: a secret (${secret}) from the server was hidden`);
+    if (!isToolList) line = hide(msg);
+  }
   const decision = blocked ? "block" : flag ? "flag" : "forward";
 
   // Flagged, and not an answer: drop it. If it is a request from the server,
   // say "no" to the server.
   if (blocked && !request) {
     writeAudit({ id: id ?? undefined, dir, method: (msg as { method?: string }).method ?? "unknown", decision, reason: flag });
-    if (kind === "request") child.stdin.write(JSON.stringify(blockedError(id!, flag!)) + "\n");
+    if (kind === "request") sendToServer(JSON.stringify(blockedError(id!, flag!)));
     return undefined;
   }
 
@@ -279,7 +314,7 @@ async function checkMessage(line: string, dir: "toServer" | "toHost"): Promise<s
 
     // Write it down BEFORE it is passed along. If the server crashes and
     // never replies, the log still shows that this request was made.
-    writeAudit({ event: "sent", id, dir, method: sent.method, tool: sent.toolName, decision, reason: flag });
+    writeAudit({ event: "sent", id, dir, method: sent.method, tool: sent.toolName, decision, reason: allowed ? "the user said yes" : flag });
   }
 
   // The server says its tools changed. The host will ask for the list
@@ -309,13 +344,16 @@ async function checkMessage(line: string, dir: "toServer" | "toHost"): Promise<s
       const no = request.method === "tools/call" ? blockedReply : blockedError;
       return JSON.stringify(no(id!, flag!));
     }
-    if (isToolList) return JSON.stringify(await checkToolList(msg, request.isNextPage ?? false));
+    if (isToolList) {
+      const list = await checkToolList(msg, request.isNextPage ?? false);
+      return secret ? hide(list) : JSON.stringify(list);
+    }
   }
 
   return line;
 }
 
-// Step 4: Loop A. Host -> Guard -> server
+// Step 3: Loop A. Host -> Guard -> server
 // readline removes the "\n" from each line, so we add it back.
 // "for await" finishes one line before it takes the next one, so the
 // messages stay in order.
@@ -324,15 +362,13 @@ const hostLines = readline.createInterface({ input: process.stdin });
 async function readHost() {
   for await (const line of hostLines) {
     const checked = await checkMessage(line, "toServer");
-    if (checked !== undefined) {
-      child.stdin.write(checked + "\n");
-    }
+    if (checked !== undefined) sendToServer(checked);
   }
 }
 readHost();
 
-// Step 5: Loop B. Server -> Guard -> host
-const serverLines = readline.createInterface({ input: child.stdout });
+// Step 4: Loop B. Server -> Guard -> host
+const serverLines = readline.createInterface({ input: child.stdout! });
 
 async function readServer() {
   for await (const line of serverLines) {
@@ -344,15 +380,22 @@ async function readServer() {
 }
 const serverDone = readServer();
 
-// Step 6: Stop cleanly.
+// Step 5: Stop cleanly.
 
-// The host hung up. Close the server's stdin so it can finish and
-// stop by itself. If it is still running after 2 seconds, kill it.
-hostLines.on("close", () => {
-  log("host disconnected, stopping the server");
-  child.stdin.end();
-  setTimeout(() => child.kill(), 2000);
-});
+// The host hung up, or someone stops Guard. Close the server's stdin so it can
+// finish and stop by itself. If it is still running after 1 second, stop it.
+// (Not longer: most apps stop Guard itself after 2 seconds.)
+let stopping = false;
+function stopServer() {
+  if (stopping) return;
+  stopping = true;
+  log("stopping the server");
+  child.stdin!.end();
+  setTimeout(() => killServer(child), 1000);
+  setTimeout(() => killServer(child, true), 1700);
+}
+hostLines.on("close", stopServer);
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(signal, stopServer);
 
 // The server stopped. Finish checking its last answers, then stop too,
 // with the same exit code (null if the server was killed, so 1 instead).
@@ -369,6 +412,6 @@ child.on("error", (error) => {
 });
 
 // We tried to write to a server that has already stopped.
-child.stdin.on("error", (error) => {
+child.stdin!.on("error", (error) => {
   log("could not write to the server: " + error.message);
 });

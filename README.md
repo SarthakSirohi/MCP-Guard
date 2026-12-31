@@ -14,8 +14,8 @@ The same checks also come as a **scanner**, which checks a server's tools once a
 flowchart LR
     App["AI app<br/>(Claude Code)"]
     subgraph Guard["MCP Guard"]
-        Out["Check each tool call<br/>your policy, secrets,<br/>unknown tools, Guard's files"]
-        Back["Check what comes back<br/>descriptions, changed<br/>or added tools,<br/>AI classifier"]
+        Out["Check each tool call<br/>your policy, secrets,<br/>unknown tools, Guard's files,<br/>ask you first"]
+        Back["Check what comes back<br/>descriptions, changed<br/>or added tools,<br/>AI classifier, secrets"]
     end
     Server["MCP server"]
     Log[("audit.jsonl")]
@@ -29,6 +29,8 @@ flowchart LR
 ```
 
 - **Blocked:** it is not passed along. For a tool call, the AI gets the reason instead of an answer.
+- **Asked:** for the tools under `ask` in your policy, Guard asks you before every call.
+- **Hidden:** a password or key in an answer is replaced, so the AI never sees it.
 - **Flagged:** Guard writes a warning, but the AI **still gets** the tool or the answer. To block these too, add `onFlag: block` to your [policy](#example-policy).
 
 ## Install
@@ -55,37 +57,36 @@ npm run inspect:evil
 
 The first time, Guard downloads a 300 MB AI model, so step 3 can take a few minutes. The model runs on your computer. Press Ctrl+C in the terminal to stop.
 
-### Protect a real server
+### Protect your servers
 
-This example guards the official filesystem server.
+Close your AI app first. Then run this in the `MCP-guard` folder:
 
-**1.** Make a folder called `.mcp-guard` in your home folder (on Windows: `C:\Users\<your name>\.mcp-guard`). Save the [example policy](#example-policy) below in it as `policy.yaml`. Change the folder under `roots` to one of yours.
-
-Guard finds this file by itself and uses it for every server. For other rules for one server, add `"--policy", "C:/path/to/other-policy.yaml"` before the `"--"`.
-
-**2.** In the project where you use Claude Code, create a file called `.mcp.json`:
-
-```json
-{
-  "mcpServers": {
-    "files": {
-      "command": "node",
-      "args": [
-        "C:/path/to/MCP-guard/node_modules/tsx/dist/cli.mjs",
-        "C:/path/to/MCP-guard/src/guard.ts",
-        "--",
-        "npx", "-y", "@modelcontextprotocol/server-filesystem", "C:/path/to/your/folder"
-      ]
-    }
-  }
-}
+```
+node bin.js init
 ```
 
-Replace the 3 paths with your own. Use full paths and `/`, also on Windows.
+It finds the MCP servers of Claude Code, Claude Desktop and Cursor, shows you the list, and asks before it changes anything. It saves a copy of your settings in `.mcp-guard/backups` first. Then start your AI app again.
 
-To guard a different server, replace everything after `"--"` with the command that starts it.
+| Command | What it does |
+|---|---|
+| `node bin.js init` | Puts Guard in front of your servers. Run it again after you add a server, or change the `env` of one |
+| `node bin.js undo` | Takes Guard away again |
+| `node bin.js approve` | Shows the tools that Guard blocked or warned about, and why |
+| `node bin.js approve <tool>` | Allows a tool, exactly as it is now. If it changes again, it is blocked again |
 
-**3.** Start Claude Code in that project and approve the `files` server. Then ask it to list the files in your folder.
+`init` does not look in the `.mcp.json` file of a project. For such a file, add `--file C:/path/to/.mcp.json`. The file then holds paths of your computer, so don't share it.
+
+Your rules are in `.mcp-guard/policy.yaml` in your home folder (on Windows: `C:\Users\<your name>\.mcp-guard`). `init` makes this file, and the [example policy](#example-policy) explains it. For one server with its own rules, add `"--policy", "C:/path/to/other-policy.yaml"` before the `"--"` in the settings of your AI app.
+
+### Ask me first
+
+Put the risky tools of your servers under `ask` in your policy, for example `delete_file`. Before every call, Guard shows you the tool and its inputs, and only a yes starts it. No answer in 5 minutes means no.
+
+Your AI app must be able to show such a question (MCP calls it "elicitation"). [Claude Code can](https://claude.com/docs/connectors/building/elicitation). If your app can't, Guard blocks the call.
+
+### Environment variables
+
+Your environment variables can hold passwords and keys, so a server does not get all of them. It gets a few harmless ones (like `PATH`), the ones in its own settings (`init` writes down their names), and the ones under `env` in your policy.
 
 ### Guard's own files
 
@@ -96,6 +97,8 @@ They are in `.mcp-guard` in your home folder, and not in your project, where the
 | `policy.yaml` | your rules |
 | `pins.json` | Guard's memory of the tools of each server |
 | `audit.jsonl` | the log |
+| `approved.json`, `waiting.json` | the tools you approved, and the ones that wait for you |
+| `backups/` | copies of the settings that `init` changed |
 
 Guard blocks every request that leads to this folder, or to the file after `--policy`. It also blocks a request that only has the text `.mcp-guard` in it.
 
@@ -106,11 +109,14 @@ In the log, each request that Guard passes along has two lines: `sent` and `fini
 | Problem | Fix |
 |---|---|
 | Guard stops with `could not load the policy` | Check the path after `--policy`, and that every folder under `roots` exists |
-| The server says that a key or token is missing | Guard does not pass your environment variables along. Add the name of the variable to `env` in your [policy](#example-policy) |
+| The server says that a key or token is missing | Add the variable to the `env` of that server in your AI app, and run `node bin.js init` again. See [Environment variables](#environment-variables) |
 | Guard stops with `could not load the classifier` | The model could not be downloaded. Check your internet, or add `"--no-classifier"` before the `"--"` |
-| A tool is missing | Look for its name in `audit.jsonl`, or check your `allow` and `deny` lists |
-| `the tool changed since it was pinned`, or `the server added this tool later` | If you expected that, open `pins.json`, delete **all** lines of that server, and restart. Guard then trusts the tools that it has now |
+| A tool is missing | `node bin.js approve` shows why. Or check your `allow` and `deny` lists |
+| `the tool changed since it was pinned`, or `the server added this tool later` | If you trust the tool, run `node bin.js approve <tool>`, and restart your AI app |
 | `this tool is not in the server's tool list` | The AI app has to ask for the tool list before it calls a tool. Restart the app |
+| A path is blocked, but it is not a path | Add the name of that input to `ignore`, under `paths` in your policy |
+| `this AI app can't show the question` | See [Ask me first](#ask-me-first) |
+| `Guard hid a secret in this text` | The AI got a text without its secret, and wanted to write it back. Change that file yourself |
 | `the request leads to Guard's own files` | See [Guard's own files](#guards-own-files). If you want to change them, do it yourself |
 | `the pin could not be checked` | Guard must be able to write to `.mcp-guard` in your home folder |
 | `the pins file is locked` | A Guard crashed while saving. Close all Guards and delete the folder `pins.json.lock` in `.mcp-guard` |
@@ -177,13 +183,13 @@ Run these in the `MCP-guard` folder. Press Ctrl+C to stop the ones that keep run
 To start Guard yourself, in front of any server:
 
 ```
-npx tsx src/guard.ts [--policy file.yaml] [--no-classifier] -- <command that starts the server>
+node bin.js [--policy file.yaml] [--no-classifier] [--env=NAME,NAME] -- <command that starts the server>
 ```
 
 Or without downloading the project first:
 
 ```
-npx github:SarthakSirohi/MCP-Guard [--policy file.yaml] [--no-classifier] -- <command that starts the server>
+npx github:SarthakSirohi/MCP-Guard [--policy file.yaml] [--no-classifier] [--env=NAME,NAME] -- <command that starts the server>
 ```
 
 It then waits for messages, so it looks stuck. Normally your AI app starts it for you.
@@ -197,19 +203,19 @@ On Windows, if `npm test` says that Vitest failed to find the runner, open the f
 tools:
   deny: [write_file, edit_file, move_file] # always blocked
   # allow: [read_text_file]                # if you add this, ONLY these tools work
+  ask: [create_directory]                  # ask me first, before every call
 
 # Which folders may be touched?
 paths:
   roots: ["C:/path/to/your/folder"]
-  args: [path, paths, source, destination] # the tool arguments that hold a path
+  # ignore: [route]                        # inputs that are not paths, if Guard is wrong about one
 
 # What if the AI model flags something? "warn" (the default) or "block".
 # "block" is safer, but it also blocks harmless things that are flagged by mistake.
 onFlag: warn
 
-# Which of your environment variables does the server need? It gets only
-# these, and the few that every program needs (like PATH).
-# env: [GITHUB_PERSONAL_ACCESS_TOKEN]
+# Which of your environment variables do ALL your servers need?
+# env: [HTTPS_PROXY]
 ```
 
 The policy is optional. Without one, Guard still checks for hidden orders, changed or added tools and leaked keys, and still protects its own files and your environment variables.
@@ -234,16 +240,18 @@ We ran 10 attacks and 10 harmless cases in 3 setups:
 | | Held-out cases |
 |---|---|
 | Attacks blocked | 2 of 10 |
-| Attacks only flagged | 7 of 10 |
-| Attacks missed | 1 of 10 |
+| Attacks only flagged | 8 of 10 |
+| Attacks missed | 0 of 10 |
 | Harmless cases blocked | 1 of 10 |
 | Harmless cases flagged | 2 of 10 |
 
-Most new attacks are only flagged, so they **still reach the AI**. 20 cases is still a small test.
+Most new attacks are only flagged, so they **still reach the AI**. One of the 8 warnings is about a key that Guard does not know: the key was already sent, and only the answer looked strange. 20 cases is still a small test.
+
+On Day 16 we replaced 2 of these cases, because Guard now knows the kinds of secrets in them. So this table can't be compared with an older one.
 
 Run it yourself with `npm run bench` and `npm run bench:held-out`.
 
-The times were measured before the changes of Day 14 and 15 in [NOTES.md](NOTES.md). The other results did not change. In a side-by-side test, tool calls are as fast as before, and listing tools is a bit slower.
+The times were measured before the changes of Day 14 to 16 in [NOTES.md](NOTES.md). The other results in the first table did not change.
 
 ## Research: scanning public MCP servers
 
@@ -274,12 +282,12 @@ We only run code that we download ourselves. Servers that are someone else's liv
 - **Guard does not sandbox the server.** The server is a normal program running with your user account. It can read your files (also Guard's own) and use the internet without asking Guard, which only sees the MCP messages. Only run servers you would also run without Guard.
 - **Flagged tools and answers still reach the AI,** unless your policy says `onFlag: block`. By default Guard only warns you, in its log and in `audit.jsonl`.
 - **New tricks can get through.** Descriptions are blocked only for a short list of phrases and invisible characters. For other wording there is only the classifier, which warns and can be wrong.
-- **Only some paths are checked:** the arguments named in `paths.args`, and not the ones nested inside other arguments.
-- **Only 4 kinds of secrets are found:** AWS, GitHub, `sk-` and private keys, and only in tool calls, not in answers.
+- **The folder rule finds paths, not commands.** It sees `C:/secret.txt` in any input, however deep, but not inside a longer text like `cat C:/secret.txt`.
+- **Only known kinds of secrets are found,** and only in their normal form: AWS, GitHub, GitLab, npm, Slack, Google, Stripe, `sk-` and private keys, and passwords in database addresses.
 - **Only text is checked for tricks.** Text inside images is not, and neither are notifications from the server.
 - **The first tool list of a server is trusted** if it looks clean. Guard notices when the text of a tool changes (like its title, description or inputs), but not when its code changes.
 - **Guard's own files can be reached in a hidden way,** for example by a command that puts the path together from pieces, or that moves your whole home folder.
-- **Guard can be wrong.** For example, it blocks the harmless placeholder `sk-your-openai-api-key-here`, and it flags the harmless `read_file` tool of the official filesystem server.
+- **Guard can be wrong.** For example, it takes the harmless placeholder `AKIAXXXXXXXXXXXXXXXX` for a real key, and it flags the harmless `read_file` tool of the official filesystem server.
 - **Only local servers work,** the kind started with a command (stdio). Servers with a web address do not.
 - **The scanner only reads tool lists.** It does not call any tool, so it misses tricks in answers and tools that change later. Servers that need an API key often fail before they show any tools.
 
